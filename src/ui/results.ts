@@ -576,21 +576,25 @@ function sheetBody(race: Race, sheet: SheetKey): string {
   if (!bundle) return loadingBody();
 
   const rows = bundle.races[race.round];
-  if (!rows?.length) {
-    return emptySheet(
-      "This Grand Prix has not run yet. The classification appears here after the race.",
-    );
-  }
 
+  // Qualifying and the sprint are published on their own, so a weekend can
+  // show them while the Grand Prix itself has not run yet.
+  if (sheet === "qualifying") {
+    return qualifyingSheet(bundle.qualifying[race.round] || []);
+  }
   if (sheet === "sprint") {
     const sprint = bundle.sprints[race.round];
     return sprint?.length
       ? raceSheet(sprint)
       : emptySheet("No sprint classification for this weekend.");
   }
-  if (sheet === "qualifying") {
-    return qualifyingSheet(bundle.qualifying[race.round] || []);
+
+  if (!rows?.length) {
+    return emptySheet(
+      "This Grand Prix has not run yet. The classification appears here after the race.",
+    );
   }
+
   if (sheet === "grid") {
     return gridSheet(rows, bundle.qualifying[race.round]);
   }

@@ -21,6 +21,8 @@ export interface AppState {
   details: ResultsBundle | null;
   detailsLoading: boolean;
   detailsError: string;
+  /** Last automatic sheet download, used to throttle view changes. */
+  detailsAttempt: number;
   resultsSub: ResultsSub;
   resultsRound: number | null;
   /** True once the reader picked a round, so refetches leave it alone. */
@@ -44,6 +46,7 @@ export const state: AppState = {
   details: null,
   detailsLoading: false,
   detailsError: "",
+  detailsAttempt: 0,
   resultsSub: "races",
   resultsRound: null,
   resultsRoundManual: false,

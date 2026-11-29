@@ -64,18 +64,17 @@ function tally(rows: RaceResult[]): DriverStats {
  */
 export function computeDriverStats(code: string, bundle: ResultsBundle): DriverStats {
   const raceRows: RaceResult[] = [];
-  const poleRounds = new Set<number>();
 
-  for (const [key, rows] of Object.entries(bundle.races)) {
-    const round = Number(key);
+  for (const rows of Object.values(bundle.races)) {
     const row = rows.find((item) => item.code === code);
-    if (!row) continue;
-    raceRows.push(row);
-    if (bundle.poles[round] === code) poleRounds.add(round);
+    if (row) raceRows.push(row);
   }
 
   const stats = tally(raceRows);
-  stats.poles = poleRounds.size;
+
+  // Poles stand on their own: a qualifying session counts even when its Grand
+  // Prix has not run yet, so they are read from the pole table, not the races.
+  stats.poles = Object.values(bundle.poles).filter((pole) => pole === code).length;
 
   const sprintRows: RaceResult[] = [];
   for (const rows of Object.values(bundle.sprints)) {

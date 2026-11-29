@@ -13,7 +13,7 @@ import "./styles/motion.css";
 import "./styles/responsive.css";
 
 import { ensureDetails, refresh } from "./app/data";
-import { WANT_RESULTS_EVENT } from "./app/events";
+import { WANT_RESULTS_EVENT, VIEW_EVENT } from "./app/events";
 import { renderAll } from "./app/render";
 import { signature, state } from "./app/state";
 import { tick } from "./app/tick";
@@ -50,6 +50,13 @@ function boot(): void {
   document.addEventListener(WANT_RESULTS_EVENT, () => {
     state.detailsError = "";
     void ensureDetails(true);
+  });
+
+  // Opening Results is also a good moment to pick up a sheet that was
+  // published since the last refresh tick, without forcing a download.
+  document.addEventListener(VIEW_EVENT, (event) => {
+    if ((event as CustomEvent<string>).detail !== "results") return;
+    void ensureDetails();
   });
 
   const cached = cache.read();

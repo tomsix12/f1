@@ -115,10 +115,13 @@ a neupravují se ručně.
   - Portréty, avatary i zdrojová stránka jsou odkázané na formula1.com;
     `npm run photos:f1` je stáhne znovu.
   - Statistiky se počítají z plných klasifikací sezóny (`/current/results.json`,
-    `/current/sprint.json`, `/current/qualifying.json`). Ty se stahují jednou
-    za dokončené kolo a po každé session (trénink, kvalifikace, sprint, závod),
-    takže nové výsledky naskočí samy do deseti minut; drží se v `localStorage`
+    `/current/sprint.json`, `/current/qualifying.json`). Ty se stahují po každé
+    kvalifikaci, sprintu a závodě (tréninky klasifikaci nemají), takže nové
+    výsledky naskočí samy do deseti minut – kvalifikace i pole positions jsou
+    vidět ještě před Grand Prix; drží se v `localStorage`
     (`f1.results.cache.v2`). Když API selže, použije se `details.json`.
+    Neúplný arch (například kvalifikace s pozicemi, ale bez časů) se
+    kontroluje dál, dokud se nenačte celý.
   - Čísla odpovídají oficiálním statistikám F1: „Grand Prix races“ počítá
     i jezdce, který do závodu nenastoupil, DNF je jen odstoupení (vozy
     klasifikované jako „Lapped“ jsou dokončené), pole positions se berou
@@ -126,7 +129,7 @@ a neupravují se ručně.
     byl smazán nejrychlejší čas Q3, pole má Verstappen). Zlatá, stříbrná
     a bronzová medaile označuje první tři místa ve všech seznamech.
 - **Nastavení v M3 Expressive stylu** – ozubené kolečko v hlavičce
-  otevírá animovaný panel (pružinový nájezd, na mobilu pod
+  otevírá animovaný panel (výjezd zleva, na mobilu pod
   celou hlavičkou). Nabízí segmentované volby tématu (System / Light / Dark),
   písma (Sans / Serif / Mono) a vypínač motion blur s posuvníkem
   intenzity (0.5–2.5×); dále osm akcentů a výběr oblíbeného jezdce a týmu. Oblíbený řádek se v bodování zvýrazní akcentovým

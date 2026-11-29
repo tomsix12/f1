@@ -9,7 +9,7 @@ import { getJson } from "../data/jolpica";
 import { normalize } from "../data/normalize";
 import snapshot from "../data/snapshot.json";
 import { sessionsOf } from "../lib/format";
-import type { SeasonData } from "../types";
+import type { SeasonData, SessionType } from "../types";
 import { cache, detailsCache } from "../lib/storage";
 import { RESULTS_EVENT } from "./events";
 import { announce, renderAll } from "./render";
@@ -122,19 +122,69 @@ async function loadDetailsFallback(season: string): Promise<ResultsBundle | null
   }
 }
 
+type SheetKey = "races" | "sprints" | "qualifying";
+
+/** Only these sessions publish a classification the Results view shows. */
+function sheetFor(type: SessionType): SheetKey | null {
+  if (type === "qualifying") return "qualifying";
+  if (type === "sprint") return "sprints";
+  if (type === "race") return "races";
+  return null;
+}
+
+/** Highest round covered by any sheet, i.e. how far the bundle reaches. */
+function coveredThrough(bundle: ResultsBundle): number {
+  const rounds = [
+    ...Object.keys(bundle.races),
+    ...Object.keys(bundle.sprints),
+    ...Object.keys(bundle.qualifying),
+  ]
+    .map(Number)
+    .filter(Number.isFinite);
+  return rounds.length ? Math.max(...rounds) : 0;
+}
+
+/** Keep watching a session this long in case the API publishes its sheet late. */
+const SHEET_WATCH_MS = 2 * 60 * 60 * 1000;
+/** Qualifying lap times can trail the positions by hours; retry hourly. */
+const TIME_WATCH_MS = 24 * 60 * 60 * 1000;
+const TIME_RETRY_MS = 60 * 60 * 1000;
+
 /**
- * True when a session started after the sheets were fetched, so qualifying,
- * a sprint or a race may have published new rows since. This is what makes
- * the Results view catch up on its own after a session.
+ * True when the bundle no longer reflects the calendar: a session ran after
+ * the last fetch, a sheet was fetched before its session ended (so it may be
+ * partial), or a recent session still has no sheet because the API lagged.
+ * Practice and sprint qualifying carry no classification of their own, so
+ * they never force a download. This is what makes the statistics and the
+ * pole tally update after qualifying or a sprint instead of waiting for the
+ * Grand Prix to finish.
  */
-function hasSessionSince(bundle: ResultsBundle, data: SeasonData): boolean {
+function needsSheetRefresh(bundle: ResultsBundle, data: SeasonData): boolean {
   const fetched = Date.parse(bundle.fetchedAt) || 0;
   if (!fetched) return true;
   const now = Date.now();
+
   for (const race of data.races) {
     for (const session of sessionsOf(race)) {
+      const key = sheetFor(session.type);
+      if (!key) continue;
       const start = Date.parse(session.start);
-      if (!Number.isNaN(start) && start > fetched && start < now) return true;
+      if (Number.isNaN(start) || start > now) continue;
+
+      const end = start + Math.max(0, session.minutes || 0) * 60_000;
+      const rows = bundle[key][race.round];
+      if (!rows?.length) {
+        if (now - start < SHEET_WATCH_MS) return true;
+        continue;
+      }
+      // Fetched mid-session: the sheet can still grow until the session ends.
+      if (fetched < end) return true;
+      // Qualifying sometimes arrives with positions first and the lap times
+      // hours later, so keep checking once an hour until the times show up.
+      if (key === "qualifying" && now - start < TIME_WATCH_MS && now - fetched > TIME_RETRY_MS) {
+        const sheet = bundle.qualifying[race.round];
+        if (sheet?.length && !sheet.some((row) => row.q1 || row.q2 || row.q3)) return true;
+      }
     }
   }
   return false;
@@ -142,7 +192,7 @@ function hasSessionSince(bundle: ResultsBundle, data: SeasonData): boolean {
 
 /**
  * Loads the race, sprint and qualifying sheets. The bundle is reused while it
- * covers the same completed round and no session has run since the fetch, so
+ * covers the same completed round and every session's sheet is settled, so
  * repeat visits stay cheap but a new classification still appears within one
  * refresh tick.
  */
@@ -151,10 +201,14 @@ export async function ensureDetails(force = false): Promise<void> {
 
   const data = state.data;
   if (!force && state.details && state.details.season === data.season) {
-    const rounds = Object.keys(state.details.races).map(Number);
-    const lastRound = rounds.length ? Math.max(...rounds) : 0;
-    if (lastRound >= data.round && !hasSessionSince(state.details, data)) return;
+    if (coveredThrough(state.details) >= data.round && !needsSheetRefresh(state.details, data)) return;
   }
+
+  // Opening the view repeatedly must not hammer the API while a sheet is
+  // still settling; the ten-minute refresh tick is unaffected.
+  const now = Date.now();
+  if (!force && state.detailsAttempt && now - state.detailsAttempt < 60_000) return;
+  state.detailsAttempt = now;
 
   state.detailsLoading = true;
   document.dispatchEvent(new Event(RESULTS_EVENT));
