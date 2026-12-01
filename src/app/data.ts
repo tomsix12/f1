@@ -7,6 +7,7 @@ import type {
 } from "../data/jolpica";
 import { getJson } from "../data/jolpica";
 import { normalize } from "../data/normalize";
+import { fillQualifyingTimes } from "../data/openf1";
 import snapshot from "../data/snapshot.json";
 import { cache, detailsCache } from "../lib/storage";
 import { RESULTS_EVENT } from "./events";
@@ -130,6 +131,46 @@ let detailsRetries = 0;
 /** True while the last bundle reused a section because its download failed. */
 let detailsIncomplete = false;
 
+/** A sheet whose positions arrived with no lap times at all. */
+function hasBlankQualifying(bundle: ResultsBundle): boolean {
+  return Object.values(bundle.qualifying).some(
+    (rows) => rows.length > 0 && rows.every((row) => !row.q1 && !row.q2 && !row.q3),
+  );
+}
+
+/** One completion attempt every ten minutes is enough; the tick runs anyway. */
+const QUALI_FILL_RETRY_MS = 10 * 60_000;
+let lastQualiFill = 0;
+
+/**
+ * Restores Q1/Q2/Q3 times on a bundle that is already cached. Jolpica can
+ * publish the qualifying order without the lap times, and the sheet then sits
+ * at “—” forever because the bundle looks settled. OpenF1 fills the gaps
+ * without re-downloading the season.
+ */
+function fillBlankQualifying(): void {
+  const bundle = state.details;
+  const data = state.data;
+  if (!bundle || !data || bundle.season !== data.season || state.detailsLoading) return;
+  if (!hasBlankQualifying(bundle)) return;
+  const now = Date.now();
+  if (now - lastQualiFill < QUALI_FILL_RETRY_MS) return;
+  lastQualiFill = now;
+
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 60_000);
+  const before = JSON.stringify(bundle.qualifying);
+  void fillQualifyingTimes(bundle.qualifying, data, controller.signal)
+    .then(() => {
+      if (state.details !== bundle) return;
+      if (JSON.stringify(bundle.qualifying) === before) return;
+      detailsCache.write(bundle);
+      document.dispatchEvent(new Event(RESULTS_EVENT));
+    })
+    .catch((error) => console.warn("[F1] Qualifying times could not be completed:", error))
+    .finally(() => window.clearTimeout(timer));
+}
+
 /**
  * Loads the race, sprint and qualifying sheets. The bundle is reused while it
  * covers the same completed round and every session's sheet is settled, so
@@ -141,7 +182,10 @@ export async function ensureDetails(force = false): Promise<void> {
 
   const data = state.data;
   if (!force && !detailsIncomplete && state.details && state.details.season === data.season) {
-    if (coveredThrough(state.details) >= data.round && !needsSheetRefresh(state.details, data)) return;
+    if (coveredThrough(state.details) >= data.round && !needsSheetRefresh(state.details, data)) {
+      fillBlankQualifying();
+      return;
+    }
   }
 
   // Opening the view repeatedly must not hammer the API while a sheet is
@@ -158,7 +202,7 @@ export async function ensureDetails(force = false): Promise<void> {
   const previous = state.details?.season === data.season ? state.details : null;
 
   try {
-    const { bundle, complete } = await fetchResultsBundle(data.season, controller.signal, previous);
+    const { bundle, complete } = await fetchResultsBundle(data.season, controller.signal, previous, data);
     if (!state.data || state.data.season !== data.season) return;
     // A reused section keeps the older timestamp, so a later page load still
     // knows the bundle is not fully fresh and keeps retrying.

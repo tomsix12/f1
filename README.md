@@ -19,7 +19,7 @@ npm run build         # typecheck + build + publikace do kořene repa
 npm run build:dist    # jen build do dist/
 npm run preview       # náhled dist/
 npm run publish:root  # zkopíruje hotový dist/ do kořene
-npm run check:refresh # simulace celé sezóny pro obnovu tabulek
+npm run check:refresh # simulace sezóny: obnova tabulek i dopočet kvalifikačních časů
 ```
 
 Zdrojový kód se edituje v `src/`. Po každé změně spusť `npm run build` –
@@ -80,6 +80,10 @@ a neupravují se ručně.
   Požadavky se řadí pod limit API (4 za sekundu); krátký výpadek se zkouší
   znovu po 90 s a 5 min a neúspěšná část výsledků si ponechá poslední známá
   data, takže se statistiky nikdy nevynulují.
+- **Kvalifikační časy** – když Jolpica pošle pořadí kvalifikace bez časů
+  Q1/Q2/Q3, dopočítá je stránka z OpenF1 (záznam jednotlivých kol) a uloží do
+  cache. Tabulka Quali i sloupec Qualifying v Gridu se tím spraví samy, bez
+  ručního zásahu; když OpenF1 neodpovídá, zůstane „—“ a zkusí to znovu.
 - **Odpočet do dalšího závodu** v časovém pásmu `Europe/Prague`, s jemnou
   animací měnících se číslic. Banner ukazuje název závodu, odpočet a čas
   startu; pod nimi je rozbalovací **Weekend schedule** s celým rozvrhem

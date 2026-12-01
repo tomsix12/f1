@@ -5,7 +5,8 @@ import type {
   JolpicaResult,
 } from "./jolpica";
 import { getJson } from "./jolpica";
-import type { RaceResult } from "../types";
+import { fillQualifyingTimes } from "./openf1";
+import type { RaceResult, SeasonData } from "../types";
 
 /** Everything the Results view needs beyond the championship standings. */
 export interface ResultsBundle {
@@ -212,6 +213,7 @@ export async function fetchResultsBundle(
   season: string,
   signal: AbortSignal,
   previous?: ResultsBundle | null,
+  data?: SeasonData,
 ): Promise<ResultsFetch> {
   const resultRaces = await optionalSection(
     () => fetchAllPages("/current/results.json", signal),
@@ -248,6 +250,9 @@ export async function fetchResultsBundle(
   const qualifying = qualifyingRaces && qualifyingRaces.length
     ? collectByRound(qualifyingRaces, qualifyingRows)
     : previous?.qualifying ?? {};
+  // Jolpica sometimes lists the qualifying order with empty Q1/Q2/Q3 fields.
+  // OpenF1's lap log can restore those times; a failure here is non-fatal.
+  if (data) await fillQualifyingTimes(qualifying, data, signal);
   const poles = { ...polesByRound(qualifying), ...(POLE_FIXES[season] || {}) };
 
   return {

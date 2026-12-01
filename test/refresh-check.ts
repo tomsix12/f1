@@ -13,6 +13,7 @@ import calendar from "../public/data.json";
 import sheetData from "../public/details.json";
 import { coveredThrough, needsSheetRefresh, sheetFor } from "../src/app/freshness";
 import type { ResultsBundle } from "../src/data/details";
+import { deriveSegmentTimes, formatLapTime, segmentSizes, type TimedLap } from "../src/data/quali-times";
 import type { SeasonData } from "../src/types";
 
 const data = calendar as unknown as SeasonData;
@@ -30,6 +31,11 @@ const failures: string[] = [];
 function expect(label: string, actual: boolean, want: boolean): void {
   checks += 1;
   if (actual !== want) failures.push(`${label}: got ${actual}, want ${want}`);
+}
+
+function expectEqual<T>(label: string, actual: T, want: T): void {
+  checks += 1;
+  if (actual !== want) failures.push(`${label}: got ${JSON.stringify(actual)}, want ${JSON.stringify(want)}`);
 }
 
 function without(round: number, key: "races" | "sprints" | "qualifying"): ResultsBundle {
@@ -138,6 +144,52 @@ expect(
 
 // An empty bundle can never look settled.
 expect("empty fetchedAt", needsSheetRefresh({ ...clone(), fetchedAt: "" }, data, Date.now()), true);
+
+/* ------------------------------------------------------------------ quali */
+
+// Q1/Q2/Q3 rebuilt from lap data when the timing feed omits the times. The
+// simulated session has a red flag in Q1 and another in Q3, so the segment
+// split cannot rely on a fixed clock.
+const start = Date.parse("2026-05-01T13:00:00Z");
+const end = start + 60 * MIN;
+const laps: TimedLap[] = [];
+const codes = new Map<number, string>();
+for (let car = 1; car <= 22; car += 1) codes.set(car, "C" + String(car).padStart(2, "0"));
+
+// Q1: 22 cars, split by a red flag between the 11th and 12th car.
+for (let car = 1; car <= 22; car += 1) {
+  const at = car <= 11
+    ? start + car * 20_000
+    : start + 12 * MIN + (car - 11) * 20_000;
+  laps.push({ at, driver: car, seconds: 80 + car / 10 });
+}
+// Q2: the top 16.
+for (let car = 1; car <= 16; car += 1) {
+  laps.push({ at: start + 24 * MIN + car * 15_000, driver: car, seconds: 79 + car / 10 });
+}
+// Q3: the top 10, split by a second red flag.
+for (let car = 1; car <= 10; car += 1) {
+  const at = car <= 5
+    ? start + 44 * MIN + car * 20_000
+    : start + 53 * MIN + (car - 5) * 15_000;
+  laps.push({ at, driver: car, seconds: 78 + car / 10 });
+}
+
+const derived = deriveSegmentTimes(laps, codes, start, end, 22);
+for (let car = 1; car <= 22; car += 1) {
+  const row = derived.get("C" + String(car).padStart(2, "0"));
+  expectEqual(`car ${car} Q1`, row?.q1 ?? "", formatLapTime(80 + car / 10));
+  expectEqual(`car ${car} Q2`, row?.q2 ?? "", car <= 16 ? formatLapTime(79 + car / 10) : "");
+  expectEqual(`car ${car} Q3`, row?.q3 ?? "", car <= 10 ? formatLapTime(78 + car / 10) : "");
+}
+expectEqual("derived pole time", derived.get("C01")?.q3 ?? "", "1:18.100");
+expectEqual("segment sizes (22 cars)", JSON.stringify(segmentSizes(22)), JSON.stringify({ q2: 16, q3: 10 }));
+expectEqual("segment sizes (20 cars)", JSON.stringify(segmentSizes(20)), JSON.stringify({ q2: 15, q3: 10 }));
+expectEqual("lap time below a minute", formatLapTime(59.999), "0:59.999");
+
+// A session without two clear breaks must not invent a split.
+const oneRun = laps.filter((lap) => lap.at < start + 10 * MIN);
+expectEqual("no breaks -> no times", deriveSegmentTimes(oneRun, codes, start, end, 22).size, 0);
 
 const report = { season: data.season, completedRound: data.round, sessions: seen, checks, failures };
 console.log(JSON.stringify(report, null, 2));
