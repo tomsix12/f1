@@ -32,6 +32,13 @@ export interface QualifyingRow {
   q3: string;
 }
 
+/** A downloaded bundle plus whether every section actually came from the API. */
+export interface ResultsFetch {
+  bundle: ResultsBundle;
+  /** False when at least one section was reused because its download failed. */
+  complete: boolean;
+}
+
 const PAGE = 100;
 /** Small pause between page requests; Jolpica rejects bursts. */
 const PAGE_DELAY = 700;
@@ -40,15 +47,26 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Network drops, rate limits and gateway errors are all worth a retry. */
+function isRetryable(message: string): boolean {
+  return (
+    message.includes("429") ||
+    /HTTP 5\d\d/.test(message) ||
+    /failed to fetch|networkerror|load failed|network request failed|timed? ?out/i.test(message)
+  );
+}
+
 async function getPage<T>(path: string, signal: AbortSignal, attempt = 0): Promise<T> {
   try {
     return await getJson<T>(path, signal);
   } catch (error) {
+    if (signal.aborted) throw error;
     const message = error instanceof Error ? error.message : "";
-    const retryable = message.includes("429") || /HTTP 5\d\d/.test(message);
-    if (attempt >= 5 || !retryable) throw error;
-    // Jolpica asks bursts to back off; the delay grows with every attempt.
-    await sleep(2000 * (attempt + 1));
+    if (attempt >= 4 || !isRetryable(message)) throw error;
+    // Jolpica asks bursts to back off; the delay grows with every attempt and
+    // a little jitter keeps several tabs from retrying in lockstep.
+    const delay = Math.min(8000, 1500 * 2 ** attempt);
+    await sleep(delay + Math.random() * 600);
     return getPage<T>(path, signal, attempt + 1);
   }
 }
@@ -78,15 +96,19 @@ async function fetchAllPages(path: string, signal: AbortSignal): Promise<Jolpica
   return out;
 }
 
-/** Runs two fetches side by side and keeps the total request rate low. */
-async function fetchPair(
-  a: string,
-  b: string,
+/** Runs one download and reports a transient failure instead of throwing. */
+async function optionalSection<T>(
+  load: () => Promise<T>,
+  label: string,
   signal: AbortSignal,
-): Promise<[JolpicaRace[], JolpicaRace[]]> {
-  const first = await fetchAllPages(a, signal);
-  const second = await fetchAllPages(b, signal);
-  return [first, second];
+): Promise<T | undefined> {
+  try {
+    return await load();
+  } catch (error) {
+    if (signal.aborted) throw error;
+    console.warn("[F1] Keeping the earlier " + label + ":", error);
+    return undefined;
+  }
 }
 
 function timeText(result: JolpicaResult): string {
@@ -177,35 +199,66 @@ const POLE_FIXES: Record<string, Record<number, string>> = {
   "2026": { 21: "VER" },
 };
 
-/** Fetches and normalises every completed classification of the season. */
+/**
+ * Fetches and normalises every completed classification of the season.
+ *
+ * The three sections are downloaded independently: a rate-limited or dropped
+ * response used to discard the whole download, which also emptied the pole
+ * tally whenever only the qualifying pages failed. Each failed section now
+ * keeps the copy from `previous`, so a transient error can never replace good
+ * statistics with blanks.
+ */
 export async function fetchResultsBundle(
   season: string,
   signal: AbortSignal,
-): Promise<ResultsBundle> {
-  const [resultRaces, sprintRaces] = await fetchPair(
-    "/current/results.json",
-    "/current/sprint.json",
+  previous?: ResultsBundle | null,
+): Promise<ResultsFetch> {
+  const resultRaces = await optionalSection(
+    () => fetchAllPages("/current/results.json", signal),
+    "race sheets",
+    signal,
+  );
+  // An empty table means the API has nothing to add (and, mid-season, is far
+  // more likely a glitch than a season without races), so keep what we have.
+  const usableRaces = resultRaces && resultRaces.length ? resultRaces : null;
+  if (!usableRaces && !previous) {
+    throw new Error("Race results could not be loaded");
+  }
+
+  const sprintRaces = await optionalSection(
+    () => fetchAllPages("/current/sprint.json", signal),
+    "sprint sheets",
     signal,
   );
 
-  let qualifyingRaces: JolpicaRace[] = [];
-  try {
-    qualifyingRaces = await fetchAllPages("/current/qualifying.json", signal);
-  } catch (error) {
-    // Qualifying only powers pole counts and the Q1/Q2/Q3 sheet, so the rest
-    // of the Results view still works without it.
-    console.warn("[F1] Qualifying sheet unavailable:", error);
-  }
+  // Qualifying only powers pole counts and the Q1/Q2/Q3 sheet, so the rest of
+  // the Results view still works without it.
+  const qualifyingRaces = await optionalSection(
+    () => fetchAllPages("/current/qualifying.json", signal),
+    "qualifying sheets",
+    signal,
+  );
 
-  const qualifying = collectByRound(qualifyingRaces, qualifyingRows);
+  const races = usableRaces
+    ? collectByRound(usableRaces, (race) => (race.Results ?? []).map(toRow))
+    : previous?.races ?? {};
+  const sprints = sprintRaces && sprintRaces.length
+    ? collectByRound(sprintRaces, (race) => (race.SprintResults ?? []).map(toRow))
+    : previous?.sprints ?? {};
+  const qualifying = qualifyingRaces && qualifyingRaces.length
+    ? collectByRound(qualifyingRaces, qualifyingRows)
+    : previous?.qualifying ?? {};
   const poles = { ...polesByRound(qualifying), ...(POLE_FIXES[season] || {}) };
 
   return {
-    season,
-    fetchedAt: new Date().toISOString(),
-    races: collectByRound(resultRaces, (race) => (race.Results ?? []).map(toRow)),
-    sprints: collectByRound(sprintRaces, (race) => (race.SprintResults ?? []).map(toRow)),
-    qualifying,
-    poles,
+    bundle: {
+      season,
+      fetchedAt: new Date().toISOString(),
+      races,
+      sprints,
+      qualifying,
+      poles,
+    },
+    complete: Boolean(usableRaces && sprintRaces && qualifyingRaces),
   };
 }

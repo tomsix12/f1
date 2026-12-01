@@ -76,6 +76,9 @@ a neupravují se ručně.
 - **Živá data** – kalendář, vítězové, bodování jezdců i týmů z Jolpica F1.
   Načte se při otevření, obnovuje se každých 10 minut a znovu při návratu
   na kartu. Data se ukládají do `localStorage` i s časem poslední aktualizace.
+  Požadavky se řadí pod limit API (4 za sekundu); krátký výpadek se zkouší
+  znovu po 90 s a 5 min a neúspěšná část výsledků si ponechá poslední známá
+  data, takže se statistiky nikdy nevynulují.
 - **Odpočet do dalšího závodu** v časovém pásmu `Europe/Prague`, s jemnou
   animací měnících se číslic. Banner ukazuje název závodu, odpočet a čas
   startu; pod nimi je rozbalovací **Weekend schedule** s celým rozvrhem

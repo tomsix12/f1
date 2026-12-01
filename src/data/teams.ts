@@ -36,6 +36,9 @@ const warnedTeams = new Set<string>();
 
 /** Unknown constructor ids fall back to neutral grey and warn once. */
 export function teamColors(id: string): TeamPalette {
+  // Panels without a classification yet pass an empty id; that is expected and
+  // should not look like an unknown team in the console.
+  if (!id) return NEUTRAL_TEAM;
   const found = TEAM_COLORS[id];
   if (found) return found;
   if (!warnedTeams.has(id)) {

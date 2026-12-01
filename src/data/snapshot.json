@@ -1,7 +1,7 @@
 {
   "season": "2026",
-  "round": 21,
-  "fetchedAt": "2026-11-25T14:31:42.540Z",
+  "round": 22,
+  "fetchedAt": "2026-11-30T09:27:43.300Z",
   "races": [
     {
       "round": 1,
@@ -1117,7 +1117,13 @@
           "minutes": 120
         }
       ],
-      "winner": null
+      "winner": {
+        "driver": "Andrea Kimi Antonelli",
+        "code": "ANT",
+        "teamId": "mercedes",
+        "team": "Mercedes",
+        "result": "1:23:58.209"
+      }
     },
     {
       "round": 23,
@@ -1172,8 +1178,8 @@
       "code": "ANT",
       "teamId": "mercedes",
       "team": "Mercedes",
-      "points": 402,
-      "wins": 9,
+      "points": 427,
+      "wins": 10,
       "number": "12",
       "nationality": "Italian"
     },
@@ -1183,31 +1189,31 @@
       "code": "VER",
       "teamId": "red_bull",
       "team": "Red Bull",
-      "points": 304,
+      "points": 316,
       "wins": 4,
       "number": "3",
       "nationality": "Dutch"
     },
     {
       "pos": 3,
-      "name": "Lewis Hamilton",
-      "code": "HAM",
-      "teamId": "ferrari",
-      "team": "Ferrari",
-      "points": 267,
-      "wins": 1,
-      "number": "44",
-      "nationality": "British"
-    },
-    {
-      "pos": 4,
       "name": "George Russell",
       "code": "RUS",
       "teamId": "mercedes",
       "team": "Mercedes",
-      "points": 264,
+      "points": 282,
       "wins": 3,
       "number": "63",
+      "nationality": "British"
+    },
+    {
+      "pos": 4,
+      "name": "Lewis Hamilton",
+      "code": "HAM",
+      "teamId": "ferrari",
+      "team": "Ferrari",
+      "points": 275,
+      "wins": 1,
+      "number": "44",
       "nationality": "British"
     },
     {
@@ -1216,7 +1222,7 @@
       "code": "NOR",
       "teamId": "mclaren",
       "team": "McLaren",
-      "points": 264,
+      "points": 274,
       "wins": 3,
       "number": "1",
       "nationality": "British"
@@ -1227,7 +1233,7 @@
       "code": "LEC",
       "teamId": "ferrari",
       "team": "Ferrari",
-      "points": 250,
+      "points": 256,
       "wins": 1,
       "number": "16",
       "nationality": "Monegasque"
@@ -1238,7 +1244,7 @@
       "code": "PIA",
       "teamId": "mclaren",
       "team": "McLaren",
-      "points": 167,
+      "points": 182,
       "wins": 0,
       "number": "81",
       "nationality": "Australian"
@@ -1249,7 +1255,7 @@
       "code": "HAD",
       "teamId": "red_bull",
       "team": "Red Bull",
-      "points": 122,
+      "points": 126,
       "wins": 0,
       "number": "6",
       "nationality": "French"
@@ -1260,7 +1266,7 @@
       "code": "LAW",
       "teamId": "red_bull",
       "team": "Red Bull",
-      "points": 89,
+      "points": 91,
       "wins": 0,
       "number": "30",
       "nationality": "New Zealander"
@@ -1315,7 +1321,7 @@
       "code": "BOR",
       "teamId": "audi",
       "team": "Audi",
-      "points": 14,
+      "points": 15,
       "wins": 0,
       "number": "5",
       "nationality": "Brazilian"
@@ -1447,35 +1453,35 @@
       "pos": 1,
       "id": "mercedes",
       "name": "Mercedes",
-      "points": 666,
-      "wins": 12
+      "points": 709,
+      "wins": 13
     },
     {
       "pos": 2,
       "id": "ferrari",
       "name": "Ferrari",
-      "points": 517,
+      "points": 531,
       "wins": 2
     },
     {
       "pos": 3,
       "id": "red_bull",
       "name": "Red Bull",
-      "points": 440,
+      "points": 456,
       "wins": 4
     },
     {
       "pos": 4,
       "id": "mclaren",
       "name": "McLaren",
-      "points": 431,
+      "points": 456,
       "wins": 3
     },
     {
       "pos": 5,
       "id": "rb",
       "name": "RB F1 Team",
-      "points": 114,
+      "points": 116,
       "wins": 0
     },
     {
@@ -1496,7 +1502,7 @@
       "pos": 8,
       "id": "audi",
       "name": "Audi",
-      "points": 28,
+      "points": 29,
       "wins": 0
     },
     {

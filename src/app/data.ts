@@ -20,7 +20,10 @@ import { renderFooter } from "../ui/footer";
 const BOOTSTRAP: unknown = snapshot;
 
 /** Result sheets are larger than the standings, so they get a longer budget. */
-const DETAILS_TIMEOUT = 40_000;
+const DETAILS_TIMEOUT = 120_000;
+/** One quick retry after a failed download, then a slower one; the tick covers the rest. */
+const DETAILS_RETRY_MS = 90_000;
+const DETAILS_RETRY_LONG_MS = 5 * 60_000;
 
 async function loadFallback(): Promise<void> {
   if (state.data) return;
@@ -146,9 +149,11 @@ function coveredThrough(bundle: ResultsBundle): number {
 
 /** Keep watching a session this long in case the API publishes its sheet late. */
 const SHEET_WATCH_MS = 2 * 60 * 60 * 1000;
-/** Qualifying lap times can trail the positions by hours; retry hourly. */
-const TIME_WATCH_MS = 24 * 60 * 60 * 1000;
-const TIME_RETRY_MS = 60 * 60 * 1000;
+/** After that, keep checking once an hour for a day (late sheets and times). */
+const LATE_WATCH_MS = 24 * 60 * 60 * 1000;
+const LATE_RETRY_MS = 60 * 60 * 1000;
+/** The newest completed Grand Prix is retried for a week if its sheet is missing. */
+const LATEST_WATCH_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * True when the bundle no longer reflects the calendar: a session ran after
@@ -174,14 +179,24 @@ function needsSheetRefresh(bundle: ResultsBundle, data: SeasonData): boolean {
       const end = start + Math.max(0, session.minutes || 0) * 60_000;
       const rows = bundle[key][race.round];
       if (!rows?.length) {
+        // No sheet for a session that has already run. Download it whenever
+        // the bundle predates the session end, retry on every tick just after
+        // it, then once an hour for a day in case the API publishes late.
+        if (fetched < end) return true;
         if (now - start < SHEET_WATCH_MS) return true;
+        if (now - fetched <= LATE_RETRY_MS) continue;
+        if (now - start < LATE_WATCH_MS) return true;
+        // A completed Grand Prix must always end up with a race sheet, so the
+        // newest one keeps retrying hourly for a week (failed download, API
+        // outage, or a page that sat untouched for days).
+        if (race.round === data.round && now - start < LATEST_WATCH_MS) return true;
         continue;
       }
       // Fetched mid-session: the sheet can still grow until the session ends.
       if (fetched < end) return true;
       // Qualifying sometimes arrives with positions first and the lap times
       // hours later, so keep checking once an hour until the times show up.
-      if (key === "qualifying" && now - start < TIME_WATCH_MS && now - fetched > TIME_RETRY_MS) {
+      if (key === "qualifying" && now - start < LATE_WATCH_MS && now - fetched > LATE_RETRY_MS) {
         const sheet = bundle.qualifying[race.round];
         if (sheet?.length && !sheet.some((row) => row.q1 || row.q2 || row.q3)) return true;
       }
@@ -189,6 +204,12 @@ function needsSheetRefresh(bundle: ResultsBundle, data: SeasonData): boolean {
   }
   return false;
 }
+
+/** A failed download is retried sooner than the next ten-minute tick. */
+let detailsRetryTimer: number | null = null;
+let detailsRetries = 0;
+/** True while the last bundle reused a section because its download failed. */
+let detailsIncomplete = false;
 
 /**
  * Loads the race, sprint and qualifying sheets. The bundle is reused while it
@@ -200,7 +221,7 @@ export async function ensureDetails(force = false): Promise<void> {
   if (state.detailsLoading || !state.data) return;
 
   const data = state.data;
-  if (!force && state.details && state.details.season === data.season) {
+  if (!force && !detailsIncomplete && state.details && state.details.season === data.season) {
     if (coveredThrough(state.details) >= data.round && !needsSheetRefresh(state.details, data)) return;
   }
 
@@ -215,15 +236,23 @@ export async function ensureDetails(force = false): Promise<void> {
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DETAILS_TIMEOUT);
+  const previous = state.details?.season === data.season ? state.details : null;
 
   try {
-    const bundle = await fetchResultsBundle(data.season, controller.signal);
+    const { bundle, complete } = await fetchResultsBundle(data.season, controller.signal, previous);
     if (!state.data || state.data.season !== data.season) return;
+    // A reused section keeps the older timestamp, so a later page load still
+    // knows the bundle is not fully fresh and keeps retrying.
+    if (!complete && previous) bundle.fetchedAt = previous.fetchedAt;
     state.details = bundle;
     state.detailsError = "";
     detailsCache.write(bundle);
+    detailsIncomplete = !complete;
+    if (complete) clearDetailsRetry();
+    else scheduleDetailsRetry();
   } catch (error) {
     console.warn("[F1] Result sheets unavailable:", error);
+    detailsIncomplete = true;
     if (!state.details) {
       const fallback = await loadDetailsFallback(data.season);
       if (fallback) {
@@ -233,9 +262,28 @@ export async function ensureDetails(force = false): Promise<void> {
         state.detailsError = "Result sheets could not be loaded.";
       }
     }
+    scheduleDetailsRetry();
   } finally {
     clearTimeout(timer);
     state.detailsLoading = false;
     document.dispatchEvent(new Event(RESULTS_EVENT));
   }
+}
+
+function clearDetailsRetry(): void {
+  detailsRetries = 0;
+  if (detailsRetryTimer !== null) {
+    window.clearTimeout(detailsRetryTimer);
+    detailsRetryTimer = null;
+  }
+}
+
+function scheduleDetailsRetry(): void {
+  if (detailsRetryTimer !== null || detailsRetries >= 2) return;
+  const delay = detailsRetries === 0 ? DETAILS_RETRY_MS : DETAILS_RETRY_LONG_MS;
+  detailsRetries += 1;
+  detailsRetryTimer = window.setTimeout(() => {
+    detailsRetryTimer = null;
+    void ensureDetails(true);
+  }, delay);
 }

@@ -124,14 +124,67 @@ export interface JolpicaStandingsResponse {
   };
 }
 
-export async function getJson<T>(path: string, signal: AbortSignal): Promise<T> {
-  const response = await fetch(API_BASE + path, {
-    cache: "no-store",
-    signal,
-    headers: { Accept: "application/json" },
-  });
-  if (!response.ok) {
-    throw new Error("HTTP " + response.status + " for " + path);
+/**
+ * Jolpica allows about four requests per second. The page fires its four
+ * summary endpoints together, and a download that starts at the same moment
+ * used to push that burst over the limit. A 429 is answered without CORS
+ * headers, so the browser only reports "Failed to fetch" and the old code
+ * treated it as fatal. Reserving a start slot for every request keeps the
+ * whole app below the limit, whichever function is fetching.
+ */
+const REQUEST_GAP_MS = 350;
+let nextSlot = 0;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForSlot(): Promise<void> {
+  const now = Date.now();
+  const slot = Math.max(now, nextSlot);
+  nextSlot = slot + REQUEST_GAP_MS;
+  if (slot > now) await sleep(slot - now);
+}
+
+/** Failures worth retrying: rate limits, server hiccups and dropped networks. */
+function isTransient(message: string): boolean {
+  return /HTTP 429|HTTP 5\d\d|failed to fetch|networkerror|load failed|network request failed|timed? ?out/i.test(
+    message,
+  );
+}
+
+/**
+ * One automatic retry for a transient failure is enough here; the result
+ * sheets add their own longer backoff on top. The abort signal always wins so
+ * a timed-out refresh stops retrying immediately.
+ */
+export async function getJson<T>(
+  path: string,
+  signal: AbortSignal,
+  attempt = 0,
+): Promise<T> {
+  await waitForSlot();
+  try {
+    const response = await fetch(API_BASE + path, {
+      cache: "no-store",
+      signal,
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) {
+      const error = new Error("HTTP " + response.status + " for " + path);
+      if (!signal.aborted && attempt < 1 && (response.status === 429 || response.status >= 500)) {
+        await sleep(1500);
+        return getJson<T>(path, signal, attempt + 1);
+      }
+      throw error;
+    }
+    return (await response.json()) as T;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (!signal.aborted && attempt < 1 && isTransient(message)) {
+      await sleep(1500);
+      return getJson<T>(path, signal, attempt + 1);
+    }
+    throw error;
   }
-  return (await response.json()) as T;
 }

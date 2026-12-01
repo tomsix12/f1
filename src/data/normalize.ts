@@ -117,9 +117,19 @@ export function normalize(
     throw new Error("Constructor standings endpoint returned no teams");
   }
 
+  // The four endpoints update at slightly different times. Using the furthest
+  // of them keeps "completed" and the next-race countdown correct even when
+  // one table lags behind (a race with a published winner has finished).
+  const winnerRounds = [...winnerByRound.keys()].map(Number).filter(Number.isFinite);
+  const completedRound = Math.max(
+    Number(teamTable?.round || 0),
+    Number(driverTable?.round || 0),
+    ...(winnerRounds.length ? winnerRounds : [0]),
+  );
+
   return {
     season: String(raceTable.season || ""),
-    round: Number(teamTable?.round || 0),
+    round: completedRound,
     fetchedAt: new Date().toISOString(),
     races,
     drivers: drivers.sort((a, b) => a.pos - b.pos),
