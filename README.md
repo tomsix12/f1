@@ -19,6 +19,7 @@ npm run build         # typecheck + build + publikace do kořene repa
 npm run build:dist    # jen build do dist/
 npm run preview       # náhled dist/
 npm run publish:root  # zkopíruje hotový dist/ do kořene
+npm run check:refresh # simulace celé sezóny pro obnovu tabulek
 ```
 
 Zdrojový kód se edituje v `src/`. Po každé změně spusť `npm run build` –

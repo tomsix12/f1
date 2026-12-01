@@ -14,7 +14,8 @@
     "sync:details": "node scripts/fetch-details.mjs",
     "sync:snapshot": "node scripts/sync-snapshot.mjs",
     "photos:f1": "node scripts/fetch-f1-photos.mjs",
-    "publish:root": "node scripts/publish-root.mjs"
+    "publish:root": "node scripts/publish-root.mjs",
+    "check:refresh": "vite build --config vite.refresh.config.ts && node --no-warnings .refresh-test/refresh-check.js"
   },
   "devDependencies": {
     "sharp": "^0.35.5",
