@@ -24,7 +24,7 @@
   .topbar__nav {
     position: fixed;
     left: 50%;
-    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
     z-index: 45;
     width: min(calc(100% - 24px), 380px);
     transform: translateX(-50%);
@@ -35,9 +35,11 @@
     width: 100%;
     box-shadow: 0 14px 34px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.35);
   }
+  /* Taller pill on phones, matching the reference bottom bar. */
+  .topbar__nav .tab { min-height: 50px; }
   /* Keep the last rows and the footer clear of the floating bar. */
-  body { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
-  html { scroll-padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
+  body { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
+  html { scroll-padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
 }
 
 
