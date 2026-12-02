@@ -368,7 +368,6 @@ function renderRacePicker(races: Race[], selected: Race): string {
           emptyState("race-empty", "No race matches that search.") +
         "</div>" +
       "</div>" +
-      '<span class="results__count">' + races.length + " races</span>" +
     "</div>"
   );
 }
