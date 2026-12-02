@@ -513,7 +513,6 @@
   border-color: color-mix(in srgb, var(--team-dark, var(--primary)) 45%, var(--line));
   background: var(--surface);
 }
-.result-row.is-fastest { background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
 
 .result-row--head {
   position: sticky;
@@ -1151,7 +1150,9 @@ html[data-theme="light"] .profile__hero {
     scrollbar-width: none;
   }
   .sheetTabs::-webkit-scrollbar { display: none; }
-  .sheetTab { flex: 0 0 auto; }
+  /* Three or four short labels: share the full width evenly, like the
+     Races / Drivers / Teams control above. */
+  .sheetTab { flex: 1 1 0; min-width: 0; padding-inline: 8px; }
 
   .result-list { padding: 0 4px 8px; }
   .result-row {

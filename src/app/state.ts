@@ -3,7 +3,7 @@ import type { ResultsBundle } from "../data/details";
 import type { DataSource, Race, SeasonData, ViewName } from "../types";
 
 export type ResultsSub = "races" | "drivers" | "teams";
-export type SheetKey = "race" | "sprint" | "qualifying" | "grid" | "fastest";
+export type SheetKey = "race" | "sprint" | "qualifying" | "grid";
 
 export interface AppState {
   data: SeasonData | null;

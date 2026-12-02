@@ -37,7 +37,6 @@ const SHEETS: SheetDef[] = [
   { key: "sprint", label: "Sprint result", short: "Sprint" },
   { key: "qualifying", label: "Qualifying", short: "Quali" },
   { key: "grid", label: "Starting grid", short: "Grid" },
-  { key: "fastest", label: "Fastest laps", short: "Fastest" },
 ];
 
 const ICON_SEARCH =
@@ -304,7 +303,7 @@ function availableSheets(round: number): SheetKey[] {
   const bundle = state.details;
   if (!bundle) return ["race"];
   const list: SheetKey[] = [];
-  if (bundle.races[round]?.length) list.push("race", "grid", "fastest");
+  if (bundle.races[round]?.length) list.push("race", "grid");
   if (bundle.sprints[round]?.length) list.push("sprint");
   if (bundle.qualifying[round]?.length) list.push("qualifying");
   return list.length ? list : ["race"];
@@ -541,32 +540,6 @@ function gridSheet(rows: RaceResult[], quali: QualifyingRow[] | undefined): stri
   );
 }
 
-function fastestSheet(rows: RaceResult[]): string {
-  const laps = rows
-    .filter((row) => row.fastestLapTime)
-    .slice()
-    .sort((a, b) => a.fastestLapTime!.localeCompare(b.fastestLapTime!));
-  if (!laps.length) return emptySheet("Lap times are not available for this round.");
-  return (
-    '<ol class="result-list result-list--fastest">' +
-      rowHead(["Rank", "Driver", "Lap time", "Lap"], "result-row--4") +
-      laps.map((row, index) =>
-        '<li class="result-row result-row--4' + (index === 0 ? " is-fastest" : "") +
-          '" data-driver="' + esc(row.code) + '">' +
-          '<span class="result-row__pos">' + (index + 1) + "</span>" +
-          '<span class="result-row__driver">' +
-            avatar(row.code, row.driver, row.teamId, "avatar--sm") +
-            '<span class="result-row__names"><span class="result-row__name">' + esc(row.driver) + "</span>" +
-              '<span class="result-row__team">' + esc(teamNameFor(row.teamId, row.team)) + "</span></span>" +
-          "</span>" +
-          '<span class="result-row__time">' + esc(row.fastestLapTime || "") + "</span>" +
-          '<span class="result-row__time">' + (row.fastestLapLap ? "L" + row.fastestLapLap : "—") + "</span>" +
-        "</li>",
-      ).join("") +
-    "</ol>"
-  );
-}
-
 function emptySheet(message: string): string {
   return '<div class="sheetEmpty"><p>' + esc(message) + "</p></div>";
 }
@@ -597,9 +570,6 @@ function sheetBody(race: Race, sheet: SheetKey): string {
 
   if (sheet === "grid") {
     return gridSheet(rows, bundle.qualifying[race.round]);
-  }
-  if (sheet === "fastest") {
-    return fastestSheet(rows);
   }
   return raceSheet(rows);
 }
@@ -789,7 +759,7 @@ function positionSubIndicator(): void {
   }
 }
 
-/** Same sliding pill for the Race / Grid / Fastest / Quali sheet tabs. */
+/** Same sliding pill for the Race / Grid / Quali sheet tabs. */
 let lastSheet: SheetKey | null = null;
 
 function positionSheetIndicator(animate = true): void {
