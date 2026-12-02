@@ -17,6 +17,30 @@
   .hero__info-label { flex: 0 0 auto; }
 }
 
+/* Phone: the Schedule / Results switch floats at the bottom of the screen,
+   like the official app. It keeps the same pill styling and sliding
+   indicator; only its position changes. Desktop and tablets are untouched. */
+@media (max-width: 720px) {
+  .topbar__nav {
+    position: fixed;
+    left: 50%;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 45;
+    width: min(calc(100% - 24px), 380px);
+    transform: translateX(-50%);
+    padding: 0;
+    margin: 0;
+  }
+  .topbar__nav .tabs {
+    width: 100%;
+    box-shadow: 0 14px 34px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.35);
+  }
+  /* Keep the last rows and the footer clear of the floating bar. */
+  body { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
+  html { scroll-padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
+}
+
+
 @media (max-width: 620px) {
   .wrap { width: min(var(--wrap), 100% - 24px); }
   .brand__text span { display: none; }
