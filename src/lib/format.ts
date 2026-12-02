@@ -189,3 +189,21 @@ export function gpTitle(name: string): string {
   const prefix = String(name).slice(0, index).trim();
   return (prefix ? esc(prefix) + " " : "") + "<em>Grand Prix</em>";
 }
+
+/** "Andrea Kimi Antonelli" → "A. Antonelli", used on phone-sized labels. */
+export function shortDriverName(name: string): string {
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return parts.join(" ");
+  return parts[0].charAt(0) + ". " + parts[parts.length - 1];
+}
+
+/** Full name for wide screens, first initial plus surname for phones. */
+export function driverNameHTML(name: string): string {
+  const full = String(name).trim();
+  const short = shortDriverName(full);
+  if (!short || short === full) return esc(full);
+  return (
+    '<span class="driver-name__full">' + esc(full) + "</span>" +
+    '<span class="driver-name__short">' + esc(short) + "</span>"
+  );
+}

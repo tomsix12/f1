@@ -1,7 +1,7 @@
 import { nextRace, state } from "../app/state";
 import { teamDisplayName } from "../data/teams";
 import { $, esc, replayAnimation } from "../lib/dom";
-import { cdParts, fmtRaceWhen, gpTitle, pad2, raceStart } from "../lib/format";
+import { cdParts, driverNameHTML, fmtRaceWhen, gpTitle, pad2, raceStart } from "../lib/format";
 import { prefersReducedMotion } from "../lib/motion";
 import type { Race, RaceWinner } from "../types";
 import { sessionList } from "./sessions";
@@ -36,9 +36,9 @@ export function renderHero(): void {
       '<h1 class="hero__title">That’s a wrap</h1>' +
       '<p class="hero__meta">Every round of the ' + esc(data.season) + " season has a result. Here is how it ended.</p>" +
       '<div class="hero__stats">' +
-        (championDriver ? "<div><span>Drivers’ champion</span><strong>" + esc(championDriver.name) + "</strong></div>" : "") +
+        (championDriver ? "<div><span>Drivers’ champion</span><strong>" + driverNameHTML(championDriver.name) + "</strong></div>" : "") +
         (championTeam ? "<div><span>Constructors’ champion</span><strong>" + esc(teamDisplayName(championTeam)) + "</strong></div>" : "") +
-        (last ? "<div><span>Last winner</span><strong>" + esc(last.winner.driver) + "</strong></div>" : "") +
+        (last ? "<div><span>Last winner</span><strong>" + driverNameHTML(last.winner.driver) + "</strong></div>" : "") +
       "</div>";
     return;
   }

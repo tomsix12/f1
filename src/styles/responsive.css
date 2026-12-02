@@ -17,10 +17,16 @@
   .hero__info-label { flex: 0 0 auto; }
 }
 
+/* Phones show the first initial plus the whole surname, e.g. "A. Antonelli".
+   Wider screens keep the full name. */
+.driver-name__short { display: none; }
+
 /* Phone: the Schedule / Results switch floats at the bottom of the screen,
    like the official app. It keeps the same pill styling and sliding
    indicator; only its position changes. Desktop and tablets are untouched. */
 @media (max-width: 720px) {
+  .driver-name__full { display: none; }
+  .driver-name__short { display: inline; }
   .topbar__nav {
     position: fixed;
     left: 50%;

@@ -12,6 +12,7 @@ import { computeDriverStats } from "../data/stats";
 import { teamColors, teamNameFor } from "../data/teams";
 import { $, $$, esc } from "../lib/dom";
 import {
+  driverNameHTML,
   fmtDayMonth,
   fmtPoints,
   fmtWeekday,
@@ -193,7 +194,7 @@ function renderDrivers(data: SeasonData): string {
           avatar(driver.code, driver.name, driver.teamId, "avatar--row") +
           '<span class="driver-row__main">' +
             '<span class="driver-row__name">' +
-              '<span class="driver-row__nameText">' + esc(driver.name) + "</span>" +
+              '<span class="driver-row__nameText">' + driverNameHTML(driver.name) + "</span>" +
               (driver.code ? '<span class="driver-row__code">' + esc(driver.code) + "</span>" : "") +
               (fav ? '<span class="fav-star" aria-hidden="true">' + ICON_STAR + "</span>" : "") +
             "</span>" +
@@ -480,7 +481,7 @@ function raceSheet(rows: RaceResult[]): string {
           '<span class="result-row__driver">' +
             avatar(row.code, row.driver, row.teamId, "avatar--sm") +
             '<span class="result-row__names">' +
-              '<span class="result-row__name">' + esc(row.driver) + "</span>" +
+              '<span class="result-row__name">' + driverNameHTML(row.driver) + "</span>" +
               '<span class="result-row__team">' + esc(teamNameFor(row.teamId, row.team)) + "</span>" +
             "</span>" +
             (row.fastestLap ? '<span class="fastlap" title="Fastest lap" aria-label="Fastest lap">FL</span>' : "") +
@@ -503,7 +504,7 @@ function qualifyingSheet(rows: QualifyingRow[]): string {
           '<span class="result-row__pos' + (row.pos <= 3 ? " is-p" + row.pos : "") + '">' + row.pos + "</span>" +
           '<span class="result-row__driver">' +
             avatar(row.code, row.driver, row.teamId, "avatar--sm") +
-            '<span class="result-row__names"><span class="result-row__name">' + esc(row.driver) + "</span>" +
+            '<span class="result-row__names"><span class="result-row__name">' + driverNameHTML(row.driver) + "</span>" +
               '<span class="result-row__team">' + esc(teamNameFor(row.teamId, row.team)) + "</span></span>" +
           "</span>" +
           '<span class="result-row__time result-row__time--q1">' + esc(row.q1 || "—") + "</span>" +
@@ -528,7 +529,7 @@ function gridSheet(rows: RaceResult[], quali: QualifyingRow[] | undefined): stri
             (row.grid || "—") + "</span>" +
           '<span class="result-row__driver">' +
             avatar(row.code, row.driver, row.teamId, "avatar--sm") +
-            '<span class="result-row__names"><span class="result-row__name">' + esc(row.driver) + "</span>" +
+            '<span class="result-row__names"><span class="result-row__name">' + driverNameHTML(row.driver) + "</span>" +
               '<span class="result-row__team">' + esc(teamNameFor(row.teamId, row.team)) + "</span></span>" +
           "</span>" +
           '<span class="result-row__time">' + esc(best.get(row.code) || "—") + "</span>" +

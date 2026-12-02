@@ -2,7 +2,7 @@ import { nextRace, nextSessionTime, state } from "../app/state";
 import { flagFor } from "../data/flags";
 import { teamColors, teamNameFor } from "../data/teams";
 import { $, $$, esc } from "../lib/dom";
-import { pad2, raceDateRange, sessionsOf } from "../lib/format";
+import { driverNameHTML, pad2, raceDateRange, sessionsOf } from "../lib/format";
 import type { Race } from "../types";
 import { sessionList } from "./sessions";
 
@@ -75,7 +75,7 @@ function raceResult(race: Race, index: number): string {
   return '<p class="racecard__winner" style="--team-dark:' + colors.dark +
     ";--team-light:" + colors.light + ";--i:" + index + '">' +
     '<span class="racecard__winner-label">Winner:</span>' +
-    "<strong>" + esc(race.winner.driver) + "</strong>" +
+    "<strong>" + driverNameHTML(race.winner.driver) + "</strong>" +
     '<span class="racecard__winner-team">(' + esc(teamNameFor(race.winner.teamId, race.winner.team)) + ")</span>" +
     '<span class="racecard__winner-result">· ' + esc(race.winner.result) + "</span>" +
   "</p>";
