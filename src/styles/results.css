@@ -472,6 +472,14 @@
   text-align: center;
 }
 
+/* Explains a sheet built from a provisional source (the qualifying grid). */
+.sheet__note {
+  margin: 2px 16px 16px;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .spinner {
   width: 26px;
   height: 26px;

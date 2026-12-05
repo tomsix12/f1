@@ -532,28 +532,61 @@ function qualifyingSheet(rows: QualifyingRow[]): string {
   );
 }
 
-function gridSheet(rows: RaceResult[], quali: QualifyingRow[] | undefined): string {
-  if (!rows.length) return emptySheet("The starting grid is not available for this round.");
-  const order = rows.slice().sort((a, b) => a.grid - b.grid);
-  const best = new Map((quali || []).map((row) => [row.code, row.q3 || row.q2 || row.q1]));
+/** Grid rows built from the qualifying order, used before the race result
+    exists (or before it carries a grid). */
+function gridFromQualifying(quali: QualifyingRow[]): string {
+  const order = quali.slice().sort((a, b) => a.pos - b.pos);
   return (
     '<ol class="result-list result-list--grid">' +
-      rowHead(["Grid", "Driver", "Qualifying", ""], "result-row--4") +
+      rowHead(["Grid", "Driver", "Qualifying", "Q"], "result-row--4") +
       order.map((row) =>
         '<li class="result-row result-row--4" data-driver="' + esc(row.code) + '">' +
-          '<span class="result-row__pos' + (row.grid <= 3 ? " is-p" + row.grid : "") + '">' +
-            (row.grid || "—") + "</span>" +
+          '<span class="result-row__pos' + (row.pos <= 3 ? " is-p" + row.pos : "") + '">' +
+            row.pos + "</span>" +
           '<span class="result-row__driver">' +
             avatar(row.code, row.driver, row.teamId, "avatar--sm") +
             '<span class="result-row__names"><span class="result-row__name">' + driverNameHTML(row.driver) + "</span>" +
               '<span class="result-row__team">' + esc(teamNameFor(row.teamId, row.team)) + "</span></span>" +
           "</span>" +
-          '<span class="result-row__time">' + esc(best.get(row.code) || "—") + "</span>" +
-          '<span class="result-row__time">' + esc(row.status) + "</span>" +
+          '<span class="result-row__time">' + esc(row.q3 || row.q2 || row.q1 || "—") + "</span>" +
+          '<span class="result-row__time">' + (row.q3 ? "Q3" : row.q2 ? "Q2" : row.q1 ? "Q1" : "—") + "</span>" +
         "</li>",
       ).join("") +
-    "</ol>"
+    "</ol>" +
+    '<p class="sheet__note">Provisional grid in qualifying order. The final grid, including any penalties, appears with the race result.</p>'
   );
+}
+
+function gridSheet(rows: RaceResult[] | undefined, quali: QualifyingRow[] | undefined): string {
+  const fromRace = (rows || []).filter((row) => row.grid > 0);
+  if (fromRace.length) {
+    const order = fromRace.slice().sort((a, b) => a.grid - b.grid);
+    const best = new Map((quali || []).map((row) => [row.code, row.q3 || row.q2 || row.q1]));
+    return (
+      '<ol class="result-list result-list--grid">' +
+        rowHead(["Grid", "Driver", "Qualifying", ""], "result-row--4") +
+        order.map((row) =>
+          '<li class="result-row result-row--4" data-driver="' + esc(row.code) + '">' +
+            '<span class="result-row__pos' + (row.grid <= 3 ? " is-p" + row.grid : "") + '">' +
+              row.grid + "</span>" +
+            '<span class="result-row__driver">' +
+              avatar(row.code, row.driver, row.teamId, "avatar--sm") +
+              '<span class="result-row__names"><span class="result-row__name">' + driverNameHTML(row.driver) + "</span>" +
+                '<span class="result-row__team">' + esc(teamNameFor(row.teamId, row.team)) + "</span></span>" +
+            "</span>" +
+            '<span class="result-row__time">' + esc(best.get(row.code) || "—") + "</span>" +
+            '<span class="result-row__time">' + esc(row.status) + "</span>" +
+          "</li>",
+        ).join("") +
+      "</ol>"
+    );
+  }
+
+  // No race result yet: qualifying sets the grid, so the order is already
+  // useful on Saturday night. Times fill in as soon as they arrive.
+  if (quali?.length) return gridFromQualifying(quali);
+
+  return emptySheet("The starting grid appears once qualifying has run.");
 }
 
 function emptySheet(message: string): string {
@@ -578,15 +611,16 @@ function sheetBody(race: Race, sheet: SheetKey): string {
       : emptySheet("No sprint classification for this weekend.");
   }
 
+  if (sheet === "grid") {
+    return gridSheet(rows, bundle.qualifying[race.round]);
+  }
+
   if (!rows?.length) {
     return emptySheet(
       "This Grand Prix has not run yet. The classification appears here after the race.",
     );
   }
 
-  if (sheet === "grid") {
-    return gridSheet(rows, bundle.qualifying[race.round]);
-  }
   return raceSheet(rows);
 }
 
