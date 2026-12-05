@@ -1,0 +1,52 @@
+name: Refresh F1 data
+
+# Keeps the data the static site serves current even when nobody has the page
+# open: the calendar, winners, standings and every result sheet are rebuilt
+# from Jolpica (plus OpenF1 for a qualifying sheet Jolpica has not published
+# yet) and committed to main, which redeploys the site.
+on:
+  schedule:
+    # GitHub runs scheduled jobs on the default branch. Every ten minutes is
+    # frequent enough to catch a classification right after a session ends and
+    # still well inside the host's deployment limits.
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-f1-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Rebuild the data files
+        run: node scripts/refresh.mjs
+
+      - name: Commit when the data changed
+        run: |
+          set -euo pipefail
+          FILES="data.json details.json public/data.json public/details.json"
+          if ! node scripts/data-changed.mjs; then
+            git checkout -- $FILES
+            exit 0
+          fi
+          git config user.name "F1 data refresh"
+          git config user.email "actions@users.noreply.github.com"
+          git add $FILES
+          git commit -m "Refresh F1 data ($(date -u +%Y-%m-%dT%H:%MZ))"
+          # Someone may have pushed a code change while this job ran.
+          git pull --rebase --no-edit origin main
+          git push

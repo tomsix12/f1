@@ -34,6 +34,23 @@ export const LATE_RETRY_MS = 60 * 60 * 1000;
 export const LATEST_WATCH_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
+ * True while a session is running or has just finished, when a fresh
+ * classification is likely to appear at any moment. The page checks the API
+ * once a minute inside this window instead of waiting for the ten-minute tick.
+ */
+export function inHotWindow(data: SeasonData, now = Date.now()): boolean {
+  for (const race of data.races) {
+    for (const session of sessionsOf(race)) {
+      const start = Date.parse(session.start);
+      if (Number.isNaN(start)) continue;
+      const end = start + Math.max(0, session.minutes || 0) * 60_000;
+      if (now >= start - 5 * 60_000 && now <= end + 45 * 60_000) return true;
+    }
+  }
+  return false;
+}
+
+/**
  * True when the bundle no longer reflects the calendar: a session ran after
  * the last fetch, a sheet was fetched before its session ended (so it may be
  * partial), or a recent session still has no sheet because the API lagged.
@@ -67,12 +84,15 @@ export function needsSheetRefresh(
         // it, then once an hour for a day in case the API publishes late.
         if (fetched < end) return true;
         if (now - start < SHEET_WATCH_MS) return true;
+        // The newest round must always end up with a sheet: a completed Grand
+        // Prix is retried for a week, and a round whose session ran before the
+        // standings caught up (qualifying on Saturday, race on Sunday) for a
+        // day. This is what makes a session show up on the weekend itself.
+        const newestWindow =
+          race.round === data.round ? LATEST_WATCH_MS : race.round > data.round ? LATE_WATCH_MS : 0;
+        if (newestWindow && now - start < newestWindow) return true;
         if (now - fetched <= LATE_RETRY_MS) continue;
         if (now - start < LATE_WATCH_MS) return true;
-        // A completed Grand Prix must always end up with a race sheet, so the
-        // newest one keeps retrying hourly for a week (failed download, API
-        // outage, or a page that sat untouched for days).
-        if (race.round === data.round && now - start < LATEST_WATCH_MS) return true;
         continue;
       }
       // Fetched mid-session: the sheet can still grow until the session ends.

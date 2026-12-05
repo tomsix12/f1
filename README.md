@@ -219,6 +219,29 @@ Pořadí zdrojů je: paměť → `localStorage` → živé API → `data.json` /
 poslední známý stav a čtečky dostanou hlášení „Offline. Showing the last known
 data.“.
 
+### Automatická obnova dat
+
+Data se obnovují na dvou místech, takže web nezůstane stát ani když ho nikdo
+nemá otevřený:
+
+1. **GitHub Actions** (`.github/workflows/refresh.yml`) spouští každých 10
+   minut `npm run refresh`. Ten stáhne kalendář, vítěze a bodování z Jolpicy,
+   výsledkové archy z Jolpicy a případně doplní nejnovější kvalifikaci
+   z OpenF1, když ji Jolpica ještě nezveřejnila. Změněné soubory
+   (`data.json`, `details.json`, `public/*.json`) zacommituje do `main`, což
+   spustí nové nasazení na Vercelu. Když se nezmění nic než čas stažení, job
+   nic nepushne (`scripts/data-changed.mjs`).
+2. **Stránka** si při otevření a dál každých 10 minut stahuje živá data.
+   Kolem session (5 min před začátkem až 45 min po konci) kontroluje každou
+   minutu. Když živé API daný arch ještě nemá, doplní ho z `details.json`,
+   který průběžně plní job – tak se kvalifikace a statistiky objeví hned po
+   session, ne až po závodě.
+
+Kvalifikaci z OpenF1 staví `scripts/fetch-openf1-quali.mjs`: Jolpica někdy
+zveřejní pořadí bez časů nebo pozdě, OpenF1 má oficiální pořadí i časy Q1–Q3
+do pár minut. Existující arch s časy se nikdy nepřepisuje, doplňují se jen
+mezery.
+
 ## Nasazení
 
 Web běží na Vercelu a nasazuje se z tohoto repozitáře. Kořen repozitáře
@@ -246,6 +269,7 @@ výsledku, protože `npm run build` plní i kořen repozitáře.
 - Neoficiální fanouškový projekt, není spojený s Formula 1, FIA ani týmy.
 - Časy jsou převáděné do `Europe/Prague`; oficiální harmonogram je vždy
   dobré zkontrolovat.
-- `data.json`, `details.json` i zabundovaný snapshot jsou z **25. 11. 2026**
-  (po 21. závodě sezóny 2026). Slouží jen jako záloha pro první načtení; živá
-  data mají přednost. Po aktualizaci snapshotu spusť `npm run sync:snapshot`.
+- `data.json`, `details.json` i zabundovaný snapshot jsou z **5. 12. 2026**
+  (po kvalifikaci na Abú Zabí, 23. závod sezóny 2026). Slouží jen jako záloha
+  pro první načtení; živá data mají přednost. Po aktualizaci snapshotu spusť
+  `npm run sync:snapshot`.

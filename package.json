@@ -13,6 +13,7 @@
     "sync:data": "node scripts/fetch-data.mjs",
     "sync:details": "node scripts/fetch-details.mjs",
     "sync:snapshot": "node scripts/sync-snapshot.mjs",
+    "refresh": "node scripts/refresh.mjs",
     "photos:f1": "node scripts/fetch-f1-photos.mjs",
     "publish:root": "node scripts/publish-root.mjs",
     "check:refresh": "vite build --config vite.refresh.config.ts && node --no-warnings .refresh-test/refresh-check.js"

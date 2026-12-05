@@ -113,11 +113,37 @@ olderMissing.fetchedAt = iso(olderEnd + HOUR);
 expect("older race missing after 2 days", needsSheetRefresh(olderMissing, throughLatest, olderEnd + 2 * DAY), false);
 
 // A bundle that only reaches the previous round is always refreshed.
+const newestCovered = coveredThrough(full);
 const previousOnly = clone();
-delete previousOnly.races[latest.round];
-delete previousOnly.qualifying[latest.round];
-delete previousOnly.poles[latest.round];
-expect("bundle covers an older round", coveredThrough(previousOnly) < data.round, true);
+for (const key of ["races", "sprints", "qualifying"] as const) {
+  delete previousOnly[key][newestCovered];
+}
+delete previousOnly.poles[newestCovered];
+expect("bundle covers an older round", coveredThrough(previousOnly) < newestCovered, true);
+
+// A session that ran before the standings caught up (qualifying on Saturday,
+// the standings still on the previous round) keeps asking for its sheet for a
+// day, so the weekend itself shows the classification.
+const aheadRound = data.round + 1;
+const aheadRace = data.races.find((race) => race.round === aheadRound);
+const aheadQuali = aheadRace?.sessions.find((session) => session.type === "qualifying");
+if (aheadRace && aheadQuali) {
+  const qStart = Date.parse(aheadQuali.start);
+  const qEnd = qStart + aheadQuali.minutes * MIN;
+  const aheadMissing = without(aheadRound, "qualifying");
+  aheadMissing.fetchedAt = iso(qEnd + HOUR);
+  // Drop the Grand Prix session so only the qualifying rule is under test.
+  const aheadData: SeasonData = {
+    ...data,
+    races: data.races.map((race) =>
+      race.round === aheadRound
+        ? { ...race, sessions: race.sessions.filter((session) => session.type !== "race") }
+        : race,
+    ),
+  };
+  expect("round ahead: qualifying missing 5 h after the session", needsSheetRefresh(aheadMissing, aheadData, qEnd + 5 * HOUR), true);
+  expect("round ahead: qualifying missing after 2 days", needsSheetRefresh(aheadMissing, aheadData, qEnd + 2 * DAY), false);
+}
 
 // Qualifying positions can arrive hours before the lap times; that keeps
 // retrying hourly for a day, then stops.

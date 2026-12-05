@@ -130,12 +130,75 @@ let detailsRetryTimer: number | null = null;
 let detailsRetries = 0;
 /** True while the last bundle reused a section because its download failed. */
 let detailsIncomplete = false;
+/** Last time the published sheets file was consulted for missing sections. */
+let lastPublishedCheck = 0;
 
 /** A sheet whose positions arrived with no lap times at all. */
 function hasBlankQualifying(bundle: ResultsBundle): boolean {
   return Object.values(bundle.qualifying).some(
     (rows) => rows.length > 0 && rows.every((row) => !row.q1 && !row.q2 && !row.q3),
   );
+}
+
+function hasLapTimes(rows: ResultsBundle["qualifying"][number] | undefined): boolean {
+  return Boolean(rows?.some((row) => row.q1 || row.q2 || row.q3));
+}
+
+/**
+ * Fills sections the live API has not published yet from details.json, which
+ * the scheduled refresh job rebuilds every few minutes (Jolpica plus OpenF1).
+ * Only gaps are filled: a live classification is never replaced, and a
+ * qualifying sheet without lap times is upgraded when the file has them.
+ * Returns true when the bundle changed.
+ */
+async function mergePublishedSheets(bundle: ResultsBundle, season: string): Promise<boolean> {
+  const now = Date.now();
+  if (now - lastPublishedCheck < 5 * 60_000) return false;
+  lastPublishedCheck = now;
+
+  const file = await loadDetailsFallback(season);
+  if (!file) return false;
+
+  let changed = false;
+  for (const [key, rows] of Object.entries(file.races)) {
+    const round = Number(key);
+    if (!bundle.races[round]?.length && rows.length) {
+      bundle.races[round] = rows;
+      changed = true;
+    }
+  }
+  for (const [key, rows] of Object.entries(file.sprints)) {
+    const round = Number(key);
+    if (!bundle.sprints[round]?.length && rows.length) {
+      bundle.sprints[round] = rows;
+      changed = true;
+    }
+  }
+  for (const [key, rows] of Object.entries(file.qualifying)) {
+    const round = Number(key);
+    const live = bundle.qualifying[round];
+    if (!live?.length && rows.length) {
+      bundle.qualifying[round] = rows;
+      changed = true;
+    } else if (!hasLapTimes(live) && hasLapTimes(rows)) {
+      bundle.qualifying[round] = rows;
+      changed = true;
+    }
+  }
+  for (const [key, code] of Object.entries(file.poles)) {
+    const round = Number(key);
+    if (!bundle.poles[round] && code) {
+      bundle.poles[round] = code;
+      changed = true;
+    }
+  }
+
+  if (!changed) return false;
+  if (Date.parse(file.fetchedAt) > Date.parse(bundle.fetchedAt)) {
+    bundle.fetchedAt = file.fetchedAt;
+  }
+  console.info("[F1] Filled missing sheets from the published data file.");
+  return true;
 }
 
 /** One completion attempt every ten minutes is enough; the tick runs anyway. */
@@ -183,7 +246,18 @@ export async function ensureDetails(force = false): Promise<void> {
   const data = state.data;
   if (!force && !detailsIncomplete && state.details && state.details.season === data.season) {
     if (coveredThrough(state.details) >= data.round && !needsSheetRefresh(state.details, data)) {
-      fillBlankQualifying();
+      // A cached bundle can still be behind the file the scheduled job
+      // publishes (a qualifying sheet Jolpica lags on), so top it up here
+      // instead of waiting for the next full download.
+      const cached = state.details;
+      void mergePublishedSheets(cached, data.season)
+        .then((changed) => {
+          if (!changed || state.details !== cached) return;
+          detailsCache.write(cached);
+          document.dispatchEvent(new Event(RESULTS_EVENT));
+        })
+        .catch(() => {})
+        .finally(fillBlankQualifying);
       return;
     }
   }
@@ -207,6 +281,9 @@ export async function ensureDetails(force = false): Promise<void> {
     // A reused section keeps the older timestamp, so a later page load still
     // knows the bundle is not fully fresh and keeps retrying.
     if (!complete && previous) bundle.fetchedAt = previous.fetchedAt;
+    // The scheduled job publishes sheets (including OpenF1 qualifying) sooner
+    // than the live API sometimes does, so fill anything still missing.
+    await mergePublishedSheets(bundle, data.season);
     state.details = bundle;
     state.detailsError = "";
     detailsCache.write(bundle);

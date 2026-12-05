@@ -14,6 +14,7 @@ import "./styles/responsive.css";
 
 import { ensureDetails, refresh } from "./app/data";
 import { WANT_RESULTS_EVENT, VIEW_EVENT } from "./app/events";
+import { inHotWindow } from "./app/freshness";
 import { renderAll } from "./app/render";
 import { signature, state } from "./app/state";
 import { tick } from "./app/tick";
@@ -83,6 +84,15 @@ function boot(): void {
   window.setInterval(() => {
     if (!document.hidden) void refresh();
   }, REFRESH_MS);
+
+  // Around a session the classification can land at any minute, so the page
+  // asks once a minute until an hour after the session ends.
+  window.setInterval(() => {
+    if (document.hidden || !state.data) return;
+    if (!inHotWindow(state.data)) return;
+    if (Date.now() - state.lastAttempt < 50_000) return;
+    void refresh();
+  }, 60_000);
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) return;
