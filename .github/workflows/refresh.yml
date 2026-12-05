@@ -10,6 +10,14 @@ on:
     # frequent enough to catch a classification right after a session ends and
     # still well inside the host's deployment limits.
     - cron: "*/10 * * * *"
+  # A change to the refresh tooling runs it once straight away. Data commits
+  # are not matched, so the job cannot trigger itself.
+  push:
+    branches: [main]
+    paths:
+      - "scripts/**"
+      - "package.json"
+      - ".github/workflows/refresh.yml"
   workflow_dispatch:
 
 permissions:
