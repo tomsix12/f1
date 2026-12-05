@@ -244,6 +244,20 @@ export async function ensureDetails(force = false): Promise<void> {
   if (state.detailsLoading || !state.data) return;
 
   const data = state.data;
+
+  // First visit (or a new season): show the sheets the site already serves
+  // before touching the network, so the classification is on screen at once
+  // instead of waiting for a download that can take a minute on a race
+  // weekend. A stale file still triggers the live download below.
+  if (!state.details || state.details.season !== data.season) {
+    const published = await loadDetailsFallback(data.season);
+    if (published && state.data === data) {
+      state.details = published;
+      detailsCache.write(published);
+      document.dispatchEvent(new Event(RESULTS_EVENT));
+    }
+  }
+
   if (!force && !detailsIncomplete && state.details && state.details.season === data.season) {
     if (coveredThrough(state.details) >= data.round && !needsSheetRefresh(state.details, data)) {
       // A cached bundle can still be behind the published file (a qualifying

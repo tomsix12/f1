@@ -303,12 +303,17 @@ function currentRound(data: SeasonData): number {
 function availableSheets(round: number): SheetKey[] {
   const bundle = state.details;
   if (!bundle) return ["race"];
-  const list: SheetKey[] = [];
-  if (bundle.races[round]?.length) list.push("race", "grid");
+  // Race and grid are always offered, even before the Grand Prix runs: the
+  // switcher must not vanish or reorder on a race weekend when only the
+  // qualifying sheet exists yet. The race tab explains that it is pending.
+  const list: SheetKey[] = ["race", "grid"];
   if (bundle.sprints[round]?.length) list.push("sprint");
   if (bundle.qualifying[round]?.length) list.push("qualifying");
-  return list.length ? list : ["race"];
+  return list;
 }
+
+/** True once the visitor picked a sheet tab for the current round. */
+let sheetTouched = false;
 
 function renderRaces(data: SeasonData): string {
   const races = data.races.slice().sort((a, b) => b.round - a.round);
@@ -318,7 +323,18 @@ function renderRaces(data: SeasonData): string {
 
   const available = availableSheets(round);
   if (!available.includes(state.resultsSheet)) state.resultsSheet = "race";
-  const sheet = available.includes(state.resultsSheet) ? state.resultsSheet : available[0];
+  let sheet = available.includes(state.resultsSheet) ? state.resultsSheet : available[0];
+  // Until the Grand Prix has run, open on the sheet that actually has a
+  // classification so a race weekend shows its qualifying straight away.
+  const bundle = state.details;
+  if (
+    !sheetTouched &&
+    sheet === "race" &&
+    !bundle?.races[round]?.length &&
+    bundle?.qualifying[round]?.length
+  ) {
+    sheet = "qualifying";
+  }
 
   return (
     renderRacePicker(races, race) +
@@ -835,6 +851,7 @@ function closeDriver(): void {
 function selectRound(round: number): void {
   state.resultsRound = round;
   state.resultsRoundManual = true;
+  sheetTouched = false;
   const available = availableSheets(round);
   if (!available.includes(state.resultsSheet)) state.resultsSheet = "race";
   renderResults();
@@ -842,6 +859,7 @@ function selectRound(round: number): void {
 
 function setSheet(sheet: SheetKey): void {
   state.resultsSheet = sheet;
+  sheetTouched = true;
   renderResults();
 }
 
