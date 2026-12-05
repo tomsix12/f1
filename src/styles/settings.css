@@ -15,16 +15,46 @@
   border-radius: 28px;
   background: var(--surface);
   box-shadow: var(--shadow-lg);
-  transform-origin: top left;
+  transform-origin: top right;
   scrollbar-width: thin;
-  animation: settingsIn 0.36s var(--ease-emphasized);
+  will-change: transform, opacity;
+  animation: settingsIn 0.34s var(--ease-emphasized) both;
 }
 .settings[hidden] { display: none; }
 
-/* Slides out from the left under the gear instead of dropping from above:
-   a short horizontal travel keeps it smooth and easy to follow. */
+/* Slides in from the right edge, where the gear sits: a short horizontal
+   travel plus a touch of scale keeps it readable instead of flying across
+   the screen. The outgoing animation is the same path in reverse. */
 @keyframes settingsIn {
-  from { opacity: 0; transform: translateX(-42px) scale(0.98); }
+  from { opacity: 0; transform: translateX(30px) scale(0.965); }
+  60% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}
+
+.settings.is-closing {
+  pointer-events: none;
+  animation: settingsOut 0.2s var(--ease-standard) both;
+}
+
+@keyframes settingsOut {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateX(24px) scale(0.972); }
+}
+
+/* The blocks inside follow the panel in with a small stagger, so opening
+   reads as one deliberate motion rather than a static block appearing. */
+.settings > * {
+  animation: settingsItem 0.4s var(--ease-emphasized) both;
+}
+.settings > *:nth-child(1) { animation-delay: 0.03s; }
+.settings > *:nth-child(2) { animation-delay: 0.06s; }
+.settings > *:nth-child(3) { animation-delay: 0.09s; }
+.settings > *:nth-child(4) { animation-delay: 0.12s; }
+.settings > *:nth-child(5) { animation-delay: 0.15s; }
+.settings > *:nth-child(n + 6) { animation-delay: 0.18s; }
+
+@keyframes settingsItem {
+  from { opacity: 0; transform: translateY(7px); }
   to { opacity: 1; transform: none; }
 }
 

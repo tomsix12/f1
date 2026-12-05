@@ -3,6 +3,7 @@ import { DATA_EVENT } from "../app/render";
 import { teamNameFor } from "../data/teams";
 import { offsetInZone, searchTimeZones, timeInZone, zoneLabel, type ZoneOption } from "../data/timezones";
 import { $, $$, esc } from "../lib/dom";
+import { prefersReducedMotion } from "../lib/motion";
 import {
   PREFS_EVENT,
   applyFont,
@@ -205,8 +206,21 @@ function placeSettings(): void {
   panel.style.maxHeight = Math.max(240, window.innerHeight - top - 12) + "px";
 }
 
+/** Pending "slide out, then hide" timer so a quick reopen can cancel it. */
+let closeTimer: number | null = null;
+
+function cancelClose(): void {
+  if (closeTimer !== null) {
+    window.clearTimeout(closeTimer);
+    closeTimer = null;
+  }
+  panel?.classList.remove("is-closing");
+  if (panel) panel.inert = false;
+}
+
 function openSettings(): void {
   if (!panel || !settingsBtn) return;
+  cancelClose();
   fillFavourites();
   if (tzSearch) tzSearch.value = "";
   syncTimeZoneUI();
@@ -219,9 +233,26 @@ function openSettings(): void {
 
 function closeSettings(returnFocus: boolean): void {
   if (!panel || !settingsBtn || panel.hidden) return;
-  panel.hidden = true;
   settingsBtn.setAttribute("aria-expanded", "false");
   if (returnFocus) settingsBtn.focus({ preventScroll: true });
+
+  // Reduced motion (and browsers without animation events) close at once.
+  if (prefersReducedMotion.matches) {
+    cancelClose();
+    panel.hidden = true;
+    return;
+  }
+
+  if (panel.classList.contains("is-closing")) return;
+  panel.inert = true;
+  panel.classList.add("is-closing");
+  closeTimer = window.setTimeout(() => {
+    if (!panel) return;
+    panel.hidden = true;
+    panel.classList.remove("is-closing");
+    panel.inert = false;
+    closeTimer = null;
+  }, 220);
 }
 
 export function initSettings(): void {
