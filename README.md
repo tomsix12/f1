@@ -250,6 +250,20 @@ přestávka je delší – proto `scripts/keepalive.mjs` jednou za 45 dní zapí
 drobný soubor `.github/keepalive` a zacommituje ho. Plán tak zůstane aktivní
 i v pauze a není potřeba nic ručně zapínat.
 
+GitHubí cron ale není spolehlivý – běžně se zpožďuje a někdy tik přeskočí
+(ověřeno: první tři tiky po nasazení nepřišly). Proto existuje záložní cesta
+`scripts/refresh-and-push.mjs`, která udělá totéž z libovolného počítače:
+
+```bash
+node scripts/refresh-and-push.mjs
+```
+
+Stáhne data, a když se obsah opravdu změnil, zacommituje a pushne do `main`.
+Když se změnil jen čas stažení, neudělá nic. V tomto projektu ji spouští
+naplánovaná úloha každých 10 minut, takže data nezůstanou stát ani když
+GitHubí plán mlčí. Obě cesty jsou bezpečné vedle sebe – `data-changed.mjs`
+brání prázdným commitům a push se dělá přes `pull --rebase`.
+
 ## Nasazení
 
 Web běží na Vercelu a nasazuje se z tohoto repozitáře. Kořen repozitáře
