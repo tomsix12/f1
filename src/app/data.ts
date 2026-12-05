@@ -7,7 +7,7 @@ import type {
 } from "../data/jolpica";
 import { getJson } from "../data/jolpica";
 import { normalize } from "../data/normalize";
-import { fillQualifyingTimes } from "../data/openf1";
+import { fillMissingQualifying, fillQualifyingTimes } from "../data/openf1";
 import snapshot from "../data/snapshot.json";
 import { cache, detailsCache } from "../lib/storage";
 import { RESULTS_EVENT } from "./events";
@@ -246,18 +246,34 @@ export async function ensureDetails(force = false): Promise<void> {
   const data = state.data;
   if (!force && !detailsIncomplete && state.details && state.details.season === data.season) {
     if (coveredThrough(state.details) >= data.round && !needsSheetRefresh(state.details, data)) {
-      // A cached bundle can still be behind the file the scheduled job
-      // publishes (a qualifying sheet Jolpica lags on), so top it up here
-      // instead of waiting for the next full download.
+      // A cached bundle can still be behind the published file (a qualifying
+      // sheet Jolpica lags on), so top it up here instead of waiting for the
+      // next full download. OpenF1 supplies a sheet the API has not published.
       const cached = state.details;
-      void mergePublishedSheets(cached, data.season)
-        .then((changed) => {
-          if (!changed || state.details !== cached) return;
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 60_000);
+      void (async () => {
+        try {
+          const merged = await mergePublishedSheets(cached, data.season);
+          const filled = await fillMissingQualifying(
+            cached.qualifying,
+            cached.poles,
+            data,
+            controller.signal,
+          );
+          if (!merged && !filled) return;
+          if (state.details !== cached) return;
           detailsCache.write(cached);
           document.dispatchEvent(new Event(RESULTS_EVENT));
-        })
-        .catch(() => {})
-        .finally(fillBlankQualifying);
+        } catch (error) {
+          if (!controller.signal.aborted) {
+            console.warn("[F1] Published sheets could not be merged:", error);
+          }
+        } finally {
+          window.clearTimeout(timer);
+          fillBlankQualifying();
+        }
+      })();
       return;
     }
   }
@@ -282,8 +298,10 @@ export async function ensureDetails(force = false): Promise<void> {
     // knows the bundle is not fully fresh and keeps retrying.
     if (!complete && previous) bundle.fetchedAt = previous.fetchedAt;
     // The scheduled job publishes sheets (including OpenF1 qualifying) sooner
-    // than the live API sometimes does, so fill anything still missing.
+    // than the live API sometimes does, so fill anything still missing. When
+    // even that is behind, OpenF1 itself supplies the newest qualifying.
     await mergePublishedSheets(bundle, data.season);
+    await fillMissingQualifying(bundle.qualifying, bundle.poles, data, controller.signal);
     state.details = bundle;
     state.detailsError = "";
     detailsCache.write(bundle);

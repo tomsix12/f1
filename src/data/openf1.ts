@@ -1,6 +1,6 @@
 import type { SeasonData } from "../types";
 import type { QualifyingRow } from "./details";
-import { deriveSegmentTimes, type SegmentTimes, type TimedLap } from "./quali-times";
+import { deriveSegmentTimes, formatLapTime, type SegmentTimes, type TimedLap } from "./quali-times";
 
 /**
  * Fills Q1/Q2/Q3 lap times from OpenF1 when Jolpica publishes the qualifying
@@ -31,6 +31,15 @@ interface OpenF1Lap {
 interface OpenF1Driver {
   driver_number: number;
   name_acronym: string;
+  full_name?: string;
+  team_name?: string;
+}
+
+/** The official classification of a session, published within minutes. */
+interface OpenF1SessionResult {
+  position: number | null;
+  driver_number: number;
+  duration: number[] | string | null;
 }
 
 const BASE = "https://api.openf1.org/v1";
@@ -143,6 +152,113 @@ async function timesFor(
   );
   timeCache.set(session.session_key, { at: Date.now(), times });
   return times;
+}
+
+/** Last attempt per round, so a session whose results are not ready yet is not
+    polled on every refresh tick. */
+const sheetAttempt = new Map<number, number>();
+const SHEET_RETRY_MS = 3 * 60_000;
+/** Results appear a few minutes after the session ends. */
+const RESULTS_DELAY_MS = 5 * 60_000;
+
+/** [84.544, 84.11] → ["1:24.544", "1:24.110"] */
+function segmentTimes(raw: OpenF1SessionResult["duration"]): string[] {
+  const values = Array.isArray(raw)
+    ? raw
+    : typeof raw === "string"
+      ? raw.trim().split(/\s+/).filter(Boolean).map(Number)
+      : [];
+  return values.map((value) => formatLapTime(Number(value)));
+}
+
+/**
+ * Builds a qualifying sheet from OpenF1 for a session Jolpica has not
+ * published yet (or publishes late). This is what lets the page show a
+ * qualifying classification on the weekend itself, without waiting for the
+ * next data deploy: OpenF1 already has the official order and Q1–Q3 times.
+ */
+async function sheetFromSession(
+  session: OpenF1Session,
+  data: SeasonData,
+  signal: AbortSignal,
+): Promise<QualifyingRow[]> {
+  const [results, drivers] = await Promise.all([
+    getJson<OpenF1SessionResult[]>("/session_result?session_key=" + session.session_key, signal),
+    getJson<OpenF1Driver[]>("/drivers?session_key=" + session.session_key, signal),
+  ]);
+
+  const info = new Map<number, OpenF1Driver>();
+  for (const driver of drivers || []) info.set(driver.driver_number, driver);
+  const standings = new Map((data.drivers || []).map((driver) => [driver.code, driver]));
+
+  return (Array.isArray(results) ? results : [])
+    .filter((row) => Number(row.position) > 0)
+    .sort((a, b) => Number(a.position) - Number(b.position))
+    .map((row) => {
+      const driver = info.get(Number(row.driver_number));
+      const code = String(driver?.name_acronym || "").toUpperCase();
+      const standing = standings.get(code);
+      const [q1 = "", q2 = "", q3 = ""] = segmentTimes(row.duration);
+      return {
+        pos: Number(row.position) || 0,
+        code,
+        driver: standing?.name || driver?.full_name || code,
+        teamId: standing?.teamId || "",
+        team: standing?.team || driver?.team_name || "",
+        q1,
+        q2,
+        q3,
+      };
+    })
+    .filter((row) => row.code);
+}
+
+/**
+ * Adds qualifying sheets that Jolpica has not published yet. Only completed
+ * sessions of the current or previous round are considered, existing sheets
+ * are never replaced, and a failed lookup is retried after a few minutes.
+ * Returns true when a sheet was added.
+ */
+export async function fillMissingQualifying(
+  qualifying: Record<number, QualifyingRow[]>,
+  poles: Record<number, string>,
+  data: SeasonData,
+  signal: AbortSignal,
+): Promise<boolean> {
+  const now = Date.now();
+  let changed = false;
+  let sessions: OpenF1Session[] | null = null;
+
+  for (const race of data.races) {
+    if (race.round < data.round - 1) continue;
+    if (qualifying[race.round]?.length) continue;
+    const slot = race.sessions.find((entry) => entry.type === "qualifying");
+    if (!slot) continue;
+    const start = Date.parse(slot.start);
+    if (!Number.isFinite(start) || start + RESULTS_DELAY_MS > now) continue;
+    if (now - (sheetAttempt.get(race.round) || 0) < SHEET_RETRY_MS) continue;
+
+    try {
+      if (!sessions) sessions = await sessionsOf(data.season, signal);
+      if (!sessions.length) return changed;
+      const session = matchSession(sessions, slot.start, race.name);
+      if (!session) continue;
+      if (Date.parse(session.date_start) + RESULTS_DELAY_MS > now) continue;
+
+      sheetAttempt.set(race.round, now);
+      const rows = await sheetFromSession(session, data, signal);
+      if (rows.length < 2) continue;
+      qualifying[race.round] = rows;
+      const pole = rows.find((row) => row.pos === 1);
+      if (pole?.code) poles[race.round] = pole.code;
+      changed = true;
+    } catch (error) {
+      if (signal.aborted) return changed;
+      console.warn("[F1] Qualifying sheet could not be read from OpenF1 for round " + race.round + ":", error);
+    }
+  }
+
+  return changed;
 }
 
 /**

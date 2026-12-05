@@ -234,8 +234,10 @@ nemá otevřený:
 2. **Stránka** si při otevření a dál každých 10 minut stahuje živá data.
    Kolem session (5 min před začátkem až 45 min po konci) kontroluje každou
    minutu. Když živé API daný arch ještě nemá, doplní ho z `details.json`,
-   který průběžně plní job – tak se kvalifikace a statistiky objeví hned po
-   session, ne až po závodě.
+   který průběžně plní job – a když je pozadu i ten, sestaví nejnovější
+   kvalifikaci přímo z OpenF1 v prohlížeči. Tak se kvalifikace a statistiky
+   objeví hned po session, ne až po závodě, i kdyby se web zrovna
+   nenasadil.
 
 Kvalifikaci z OpenF1 staví `scripts/fetch-openf1-quali.mjs`: Jolpica někdy
 zveřejní pořadí bez časů nebo pozdě, OpenF1 má oficiální pořadí i časy Q1–Q3
