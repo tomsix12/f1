@@ -244,6 +244,12 @@ zveřejní pořadí bez časů nebo pozdě, OpenF1 má oficiální pořadí i č
 do pár minut. Existující arch s časy se nikdy nepřepisuje, doplňují se jen
 mezery.
 
+GitHub sám vypne naplánované workflow, když v repozitáři 60 dní nikdo
+nezacommituje. Během sezóny job commituje sám (mění se výsledky), ale zimní
+přestávka je delší – proto `scripts/keepalive.mjs` jednou za 45 dní zapíše
+drobný soubor `.github/keepalive` a zacommituje ho. Plán tak zůstane aktivní
+i v pauze a není potřeba nic ručně zapínat.
+
 ## Nasazení
 
 Web běží na Vercelu a nasazuje se z tohoto repozitáře. Kořen repozitáře

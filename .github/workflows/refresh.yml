@@ -43,18 +43,28 @@ jobs:
       - name: Rebuild the data files
         run: node scripts/refresh.mjs
 
-      - name: Commit when the data changed
+      - name: Commit the new data, or keep the schedule alive
         run: |
           set -euo pipefail
           FILES="data.json details.json public/data.json public/details.json"
-          if ! node scripts/data-changed.mjs; then
-            git checkout -- $FILES
-            exit 0
-          fi
           git config user.name "F1 data refresh"
           git config user.email "actions@users.noreply.github.com"
-          git add $FILES
-          git commit -m "Refresh F1 data ($(date -u +%Y-%m-%dT%H:%MZ))"
+          if node scripts/data-changed.mjs; then
+            git add $FILES
+            git commit -m "Refresh F1 data ($(date -u +%Y-%m-%dT%H:%MZ))"
+          else
+            # Only the download time moved: keep the working tree clean.
+            git checkout -- $FILES
+            # GitHub pauses a schedule after 60 quiet days, and the winter
+            # break is longer than that. One tiny commit every 45 days is
+            # enough to keep it running.
+            if ! node scripts/keepalive.mjs; then
+              echo "Nothing to commit."
+              exit 0
+            fi
+            git add .github/keepalive
+            git commit -m "Keep the refresh schedule active"
+          fi
           # Someone may have pushed a code change while this job ran.
           git pull --rebase --no-edit origin main
           git push
