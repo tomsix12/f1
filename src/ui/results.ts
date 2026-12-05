@@ -789,10 +789,13 @@ function positionSheetIndicator(animate = true): void {
 
   const width = active.offsetWidth;
   const left = active.offsetLeft;
+  // The rendered sheet can differ from state.resultsSheet (a race weekend
+  // opens on qualifying), so the glide starts from the tab actually shown.
+  const shown = (active.dataset.sheet || state.resultsSheet) as SheetKey;
   // The sheet DOM is rebuilt on every render, so a CSS transition would never
   // run on the fresh pill. Drive the glide with the Web Animations API from
   // the previous tab's position instead.
-  const previous = animate && lastSheet && lastSheet !== state.resultsSheet
+  const previous = animate && lastSheet && lastSheet !== shown
     ? host.querySelector<HTMLElement>('.sheetTab[data-sheet="' + lastSheet + '"]')
     : null;
 
@@ -807,7 +810,7 @@ function positionSheetIndicator(animate = true): void {
       { duration: 480, easing: "cubic-bezier(0.3, 0, 0, 1)" },
     );
   }
-  lastSheet = state.resultsSheet;
+  lastSheet = shown;
 }
 
 function setSub(sub: ResultsSub): void {
