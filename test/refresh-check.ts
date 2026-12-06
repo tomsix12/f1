@@ -13,6 +13,7 @@ import calendar from "../public/data.json";
 import sheetData from "../public/details.json";
 import { coveredThrough, needsSheetRefresh, sheetFor } from "../src/app/freshness";
 import type { ResultsBundle } from "../src/data/details";
+import { orderFromLaps } from "../src/data/live";
 import { deriveSegmentTimes, formatLapTime, segmentSizes, type TimedLap } from "../src/data/quali-times";
 import type { SeasonData } from "../src/types";
 
@@ -185,6 +186,56 @@ expect(
 
 // An empty bundle can never look settled.
 expect("empty fetchedAt", needsSheetRefresh({ ...clone(), fetchedAt: "" }, data, Date.now()), true);
+
+/* ------------------------------------------------------------- live order */
+
+// Three laps, three cars: the gaps must follow the summed lap times and the
+// order must follow the last published position.
+const liveDirectory = new Map([
+  ["a", { code: "AAA", name: "A", teamId: "t1", team: "T1" }],
+  ["b", { code: "BBB", name: "B", teamId: "t2", team: "T2" }],
+  ["c", { code: "CCC", name: "C", teamId: "t3", team: "T3" }],
+]);
+const liveLaps = [
+  { number: "1", Timings: [
+    { driverId: "a", position: "1", time: "1:30.000" },
+    { driverId: "b", position: "2", time: "1:30.500" },
+    { driverId: "c", position: "3", time: "1:31.000" },
+  ] },
+  { number: "2", Timings: [
+    { driverId: "a", position: "1", time: "1:30.000" },
+    { driverId: "b", position: "2", time: "1:30.500" },
+    { driverId: "c", position: "3", time: "1:31.000" },
+  ] },
+  { number: "3", Timings: [
+    { driverId: "a", position: "1", time: "1:30.000" },
+    { driverId: "c", position: "2", time: "1:30.500" },
+    { driverId: "b", position: "3", time: "1:31.000" },
+  ] },
+];
+const live = orderFromLaps(liveLaps, liveDirectory);
+expectEqual("live laps counted", live.lap, 3);
+expectEqual("live order follows positions", live.drivers.map((d) => d.code).join(","), "AAA,CCC,BBB");
+expectEqual("live leader gap", live.drivers[0].gap, 0);
+// Gaps are cumulative: the leader has three laps at 90 s, C lost 0.5 s on the
+// first two laps and B lost 0.5 s on the first two and 1 s on the last.
+expectEqual("live P2 gap", Number(live.drivers[1].gap.toFixed(3)), 2.5);
+expectEqual("live P3 gap", Number(live.drivers[2].gap.toFixed(3)), 2);
+expect("live nobody lapped", live.drivers.some((d) => d.lapped), false);
+
+// A driver a lap down is flagged instead of showing an enormous gap.
+const lappedLaps = [
+  { number: "1", Timings: [
+    { driverId: "a", position: "1", time: "1:00.000" },
+    { driverId: "b", position: "2", time: "1:00.000" },
+  ] },
+  { number: "2", Timings: [
+    { driverId: "a", position: "1", time: "1:00.000" },
+    { driverId: "b", position: "2", time: "2:40.000" },
+  ] },
+];
+const lapped = orderFromLaps(lappedLaps, liveDirectory);
+expect("live lapped flag", lapped.drivers.find((d) => d.code === "BBB")!.lapped, true);
 
 /* ------------------------------------------------------------------ quali */
 
