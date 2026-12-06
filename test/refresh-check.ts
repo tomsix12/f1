@@ -84,18 +84,33 @@ for (const race of data.races) {
 
     const settled = clone();
     settled.fetchedAt = iso(end + MIN);
-    expect(`${tag} settled`, needsSheetRefresh(settled, data, end + 2 * MIN), false);
-    expect(`${tag} next tick`, needsSheetRefresh(settled, data, end + 10 * MIN), false);
+    // The "settled" checks only make sense for a round whose sheet the fixture
+    // already contains; a missing sheet is covered by the window tests below.
+    if (settled[key][race.round]?.length) {
+      expect(`${tag} settled`, needsSheetRefresh(settled, data, end + 2 * MIN), false);
+      expect(`${tag} next tick`, needsSheetRefresh(settled, data, end + 10 * MIN), false);
+    }
   }
 }
 
-const latest = data.races.find((race) => race.round === data.round);
-if (!latest) throw new Error("No race for the completed round");
+/**
+ * Newest round the bundled data actually has a race sheet for. The live data
+ * file can lag the calendar by a few minutes after a race, and the window tests
+ * need a round that is genuinely settled.
+ */
+const latest = data.races
+  .filter((race) => full.races[race.round]?.length)
+  .sort((a, b) => b.round - a.round)[0];
+if (!latest) throw new Error("No completed race in the bundled data");
 const latestEnd = raceEnd(latest);
 
 // The window tests only look at rounds that were completed by the simulated
 // date, so the next Grand Prix weekend cannot mask the branch under test.
-const throughLatest = { ...data, races: data.races.filter((race) => race.round <= data.round) };
+const throughLatest = {
+  ...data,
+  round: latest.round,
+  races: data.races.filter((race) => race.round <= latest.round),
+};
 
 // The newest Grand Prix is retried hourly for a week if its sheet is missing.
 const latestMissing = without(latest.round, "races");
