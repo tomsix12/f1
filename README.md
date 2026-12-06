@@ -257,24 +257,23 @@ přestávka je delší – proto `scripts/keepalive.mjs` jednou za 45 dní zapí
 drobný soubor `.github/keepalive` a zacommituje ho. Plán tak zůstane aktivní
 i v pauze a není potřeba nic ručně zapínat.
 
-GitHubí cron ale není spolehlivý – běžně se zpožďuje a někdy tik přeskočí
-(ověřeno: první tři tiky po nasazení nepřišly). Proto existuje záložní cesta
-`scripts/refresh-and-push.mjs`, která udělá totéž z libovolného počítače:
+GitHubí cron ale není spolehlivý – běžně se zpožďuje a někdy tik přeskočí.
+Proto existuje i `scripts/refresh-and-push.mjs`, který udělá totéž z
+libovolného počítače nebo serveru:
 
 ```bash
 node scripts/refresh-and-push.mjs
 ```
 
 Stáhne data, a když se obsah opravdu změnil, zacommituje a pushne do `main`.
-Když se změnil jen čas stažení, neudělá nic. V tomto projektu ji spouští
-naplánovaná úloha každých 10 minut, takže data nezůstanou stát ani když
-GitHubí plán mlčí. Obě cesty jsou bezpečné vedle sebe – `data-changed.mjs`
-brání prázdným commitům a push se dělá přes `rebase` s opakováním, takže
-souběh lokální úlohy a CI jen znamená, že jeden z pokusů projde.
+Když se změnil jen čas stažení, neudělá nic.
 
-Ve Windows je úloha zaregistrovaná jako **F1 data refresh**
-(`schtasks /Query /TN "F1 data refresh"`), běží každých 10 minut a loguje do
-`.refresh.log`. Když počítač spí, úloha se dožene při probuzení.
+**Aktuálně běží obnova jen přes GitHub Actions** – lokální naplánovaná úloha
+je zrušená. Skript je připravený pro budoucí server: stačí ho tam spustit z
+cronu každých 10 minut. Obě cesty jsou bezpečné vedle sebe –
+`data-changed.mjs` brání prázdným commitům a push se dělá přes `rebase`
+s opakováním, takže souběh lokálního běhu a CI jen znamená, že jeden z pokusů
+projde.
 
 Kontrola dat: `npm run audit:data` ověří, že každý závod má arch, každá
 kvalifikace pole, každý okruh obrys a že body v tabulkách sedí na součet
@@ -307,7 +306,7 @@ výsledku, protože `npm run build` plní i kořen repozitáře.
 - Neoficiální fanouškový projekt, není spojený s Formula 1, FIA ani týmy.
 - Časy jsou převáděné do `Europe/Prague`; oficiální harmonogram je vždy
   dobré zkontrolovat.
-- `data.json`, `details.json` i zabundovaný snapshot jsou z **5. 12. 2026**
-  (po kvalifikaci na Abú Zabí, 23. závod sezóny 2026). Slouží jen jako záloha
-  pro první načtení; živá data mají přednost. Po aktualizaci snapshotu spusť
-  `npm run sync:snapshot`.
+- `data.json`, `details.json` i zabundovaný snapshot jsou z **6. 12. 2026**
+  (po závodě v Abú Zabí, 23. a poslední závod sezóny 2026; vítěz
+  Max Verstappen). Slouží jen jako záloha pro první načtení; živá data mají
+  přednost. Snapshot se synchronizuje automaticky při `npm run build`.
