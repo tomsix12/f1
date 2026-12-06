@@ -48,6 +48,8 @@ const REQUEST_GAP_MS = 500;
 const SESSION_TTL_MS = 30 * 60_000;
 
 let nextSlot = 0;
+/** Set once OpenF1 answers 401/403: it needs an account for live data now. */
+let unavailable = false;
 let sessionCache: { season: string; at: number; sessions: OpenF1Session[] } | null = null;
 const timeCache = new Map<number, { at: number; times: Map<string, SegmentTimes> }>();
 
@@ -62,6 +64,7 @@ function isTransient(message: string): boolean {
 }
 
 async function getJson<T>(path: string, signal: AbortSignal, attempt = 0): Promise<T> {
+  if (unavailable) throw new Error("OpenF1 is unavailable");
   const now = Date.now();
   const slot = Math.max(now, nextSlot);
   nextSlot = slot + REQUEST_GAP_MS;
@@ -74,6 +77,12 @@ async function getJson<T>(path: string, signal: AbortSignal, attempt = 0): Promi
       headers: { Accept: "application/json" },
     });
     if (!response.ok) {
+      // OpenF1 now requires an account for live data: stop asking this session
+      // instead of warning on every refresh tick.
+      if (response.status === 401 || response.status === 403) {
+        unavailable = true;
+        throw new Error("OpenF1 needs an account (HTTP " + response.status + ")");
+      }
       const error = new Error("HTTP " + response.status + " for " + path);
       if (!signal.aborted && attempt < 2 && (response.status === 429 || response.status >= 500)) {
         await sleep(1200 * 2 ** attempt + Math.random() * 400);
@@ -84,7 +93,7 @@ async function getJson<T>(path: string, signal: AbortSignal, attempt = 0): Promi
     return (await response.json()) as T;
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
-    if (!signal.aborted && attempt < 2 && isTransient(message)) {
+    if (!signal.aborted && !unavailable && attempt < 2 && isTransient(message)) {
       await sleep(1200 * 2 ** attempt + Math.random() * 400);
       return getJson<T>(path, signal, attempt + 1);
     }

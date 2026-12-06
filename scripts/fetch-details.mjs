@@ -8,25 +8,12 @@
  * sync when the model changes.
  */
 import { writeFileSync } from "node:fs";
+import { getJson, sleep } from "./http.mjs";
 
 const BASE = "https://api.jolpi.ca/ergast/f1";
-const HEADERS = {
-  Accept: "application/json",
-  "User-Agent": "Mozilla/5.0 F1Calendar/2.0",
-};
 const PAGE = 100;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function get(path, attempt = 0) {
-  const response = await fetch(BASE + path, { headers: HEADERS });
-  if (response.status === 429 || response.status >= 500) {
-    if (attempt >= 5) throw new Error(path + " " + response.status);
-    await sleep(3000 * (attempt + 1));
-    return get(path, attempt + 1);
-  }
-  if (!response.ok) throw new Error(path + " " + response.status);
-  return response.json();
-}
+const get = (path) => getJson(BASE + path);
 
 async function allPages(path) {
   const first = await get(path + "?limit=" + PAGE + "&offset=0");

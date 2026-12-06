@@ -9,16 +9,12 @@
  */
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { getJson, sleep } from "./http.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const target = `${root}public/data.json`;
 
 const BASE = "https://api.jolpi.ca/ergast/f1";
-const HEADERS = {
-  Accept: "application/json",
-  // Jolpica returns 403 to clients that do not look like a browser.
-  "User-Agent": "Mozilla/5.0 F1Calendar/2.0",
-};
 
 const SESSION_DEFS = [
   ["FirstPractice", "Practice 1", "practice", 60],
@@ -29,18 +25,8 @@ const SESSION_DEFS = [
   ["Qualifying", "Qualifying", "qualifying", 60],
 ];
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function get(path, attempt = 0) {
-  const response = await fetch(BASE + path, { headers: HEADERS });
-  if (response.status === 429 || response.status >= 500) {
-    if (attempt >= 3) throw new Error(path + " " + response.status);
-    await sleep(1500 * (attempt + 1));
-    return get(path, attempt + 1);
-  }
-  if (!response.ok) throw new Error(path + " " + response.status);
-  return response.json();
-}
+/** Thin wrapper so the call sites below stay readable. */
+const get = (path) => getJson(BASE + path);
 
 function sessionsFrom(race) {
   const sessions = [];

@@ -14,28 +14,13 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { getJson } from "./http.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const dataPath = `${root}public/data.json`;
 const detailsPath = `${root}public/details.json`;
 
-const HEADERS = {
-  Accept: "application/json",
-  "User-Agent": "Mozilla/5.0 F1Calendar/2.0",
-};
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function get(url, attempt = 0) {
-  const response = await fetch(url, { headers: HEADERS });
-  if (response.status === 429 || response.status >= 500) {
-    if (attempt >= 4) throw new Error(url + " " + response.status);
-    await sleep(1500 * (attempt + 1));
-    return get(url, attempt + 1);
-  }
-  if (!response.ok) throw new Error(url + " " + response.status);
-  return response.json();
-}
+const get = (url) => getJson(url);
 
 /** [84.544, 84.11, 83.956] (or "84.544 84.11 83.956") → ["1:24.544", "1:24.110", "1:23.956"] */
 function segments(raw) {
@@ -150,6 +135,14 @@ async function main() {
 }
 
 main().catch((error) => {
+  const message = String(error && error.message ? error.message : error);
+  // OpenF1 moved live data behind a paid plan and now answers 401 to anonymous
+  // requests. That is not a failure of this refresh: Jolpica still supplies the
+  // qualifying sheet, so skip quietly.
+  if (message.includes("401")) {
+    console.log("[openf1-quali] OpenF1 needs an account now; skipping the supplement");
+    return;
+  }
   console.error("[openf1-quali] failed:", error);
   process.exitCode = 1;
 });
