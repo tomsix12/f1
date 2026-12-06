@@ -9,7 +9,7 @@ export const TEAM_COLORS: Record<string, TeamPalette> = {
   rb: { dark: "#7E9DFF", light: "#2A4FD0" },
   racing_bulls: { dark: "#7E9DFF", light: "#2A4FD0" },
   alphatauri: { dark: "#7E9DFF", light: "#2A4FD0" },
-  alpine: { dark: "#FF8FC7", light: "#C2185B" },
+  alpine: { dark: "#2A9BE0", light: "#0B5C8F" },
   haas: { dark: "#C4C8CC", light: "#5F6368" },
   audi: { dark: "#E0334A", light: "#A3122A" },
   sauber: { dark: "#E0334A", light: "#A3122A" },

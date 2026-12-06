@@ -3,6 +3,7 @@ import { state } from "../app/state";
 import { CIRCUIT_SHAPES } from "../data/circuits";
 import { fetchLiveOrder, type LiveOrder } from "../data/live";
 import { flagFor } from "../data/flags";
+import { teamColors } from "../data/teams";
 import { $, esc } from "../lib/dom";
 import { sessionsOf, fmtSessionTime, zoneShort } from "../lib/format";
 import { prefersReducedMotion } from "../lib/motion";
@@ -73,8 +74,9 @@ function statusChip(state_: SessionState): string {
 function tower(order_: LiveOrder, limit = 22): string {
   const rows = order_.drivers.slice(0, limit).map((driver) => {
     const gap = driver.pos === 1 ? "Leader" : driver.lapped ? "+1 lap" : "+" + driver.gap.toFixed(3);
+    const colours = teamColors(driver.teamId);
     return (
-      '<li class="live-row" data-driver="' + esc(driver.code) + '">' +
+      '<li class="live-row" data-driver="' + esc(driver.code) + '" style="--team:' + esc(colours.dark) + '">' +
         '<span class="live-row__pos' + (driver.pos <= 3 ? " is-p" + driver.pos : "") + '">' + driver.pos + "</span>" +
         '<span class="live-row__code">' + esc(driver.code) + "</span>" +
         '<span class="live-row__name">' + esc(driver.name) + "</span>" +
@@ -142,14 +144,34 @@ function placeCars(order_: LiveOrder, session: SessionState): void {
       fraction -= Math.floor(fraction);
       const point = path.getPointAtLength(fraction * length);
       const size = driver.pos === 1 ? 11 : 9.5;
+      // Team colours, so a car can be spotted at a glance: the dark tone from
+      // the palette is used instead of the page accent.
+      const colours = teamColors(driver.teamId);
       return (
-        '<g class="live-car" transform="translate(' + point.x.toFixed(1) + " " + point.y.toFixed(1) + ')">' +
+        '<g class="live-car" transform="translate(' + point.x.toFixed(1) + " " + point.y.toFixed(1) + ')"' +
+          ' style="--car:' + esc(colours.dark) + ";--car-text:" + esc(onTeamColor(colours.dark)) + '">' +
           '<circle r="' + size + '"></circle>' +
           '<text y="3.2" text-anchor="middle">' + esc(driver.code) + "</text>" +
         "</g>"
       );
     })
     .join("");
+}
+
+/** Picks black or white text for a team colour, whichever contrasts more. */
+function onTeamColor(hex: string): string {
+  const value = hex.replace("#", "");
+  if (value.length !== 6) return "#0b0b0c";
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  // Relative luminance (WCAG): light backgrounds get dark text.
+  const channel = (c: number): number => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  const luminance = 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  return luminance > 0.45 ? "#0b0b0c" : "#ffffff";
 }
 
 function header(state_: SessionState): string {
@@ -217,11 +239,15 @@ function provisionalOrder(race: Race): LiveOrder | null {
     ? grid.slice().sort((a, b) => a.grid - b.grid).map((row, index) => ({
         code: row.code,
         name: row.driver,
+        teamId: row.teamId,
+        team: row.team,
         pos: index + 1,
       }))
     : quali.slice().sort((a, b) => a.pos - b.pos).map((row) => ({
         code: row.code,
         name: row.driver,
+        teamId: row.teamId,
+        team: row.team,
         pos: row.pos,
       }));
   if (!rows.length) return null;
@@ -233,8 +259,8 @@ function provisionalOrder(race: Race): LiveOrder | null {
     drivers: rows.map((row) => ({
       code: row.code,
       name: row.name,
-      teamId: "",
-      team: "",
+      teamId: row.teamId,
+      team: row.team,
       pos: row.pos,
       laps: 0,
       gap: (row.pos - 1) * 2,
