@@ -65,14 +65,19 @@ export async function refresh(): Promise<void> {
     ]);
 
     const data = normalize(calendar, winners, drivers, teams);
-    const sig = signature(data);
-
+    // Jolpica's winner list lags its calendar. When a classification is already
+    // loaded, take the winner from it so a finished Grand Prix never looks
+    // unraced just because the summary endpoints are behind.
     state.data = data;
+    patchWinners();
+    patchStandings();
+    const sig = signature(state.data);
+
     state.savedAt = Date.now();
     state.lastFetch = Date.now();
     state.source = "live";
     state.stale = false;
-    cache.write(state.savedAt, data);
+    cache.write(state.savedAt, state.data);
 
     if (sig !== state.sig) {
       state.sig = sig;
@@ -132,6 +137,98 @@ function patchWinners(): boolean {
     };
     changed = true;
   }
+  if (changed) state.sig = signature(data);
+  return changed;
+}
+
+/**
+ * Recomputes the championship tables from the loaded classifications when the
+ * standings endpoint is behind. Points only come from races and sprints, so the
+ * sheets are enough; this keeps "Season points", positions and wins correct on
+ * the Sunday of a Grand Prix instead of waiting for the API.
+ */
+function patchStandings(): boolean {
+  const data = state.data;
+  const bundle = state.details;
+  if (!data || !bundle || bundle.season !== data.season) return false;
+
+  // Only recompute when every completed round has a race sheet: a missing
+  // sheet would otherwise make the totals smaller than the official ones.
+  const completed = data.races.filter((race) => race.round <= data.round);
+  if (!completed.length) return false;
+  const covered = completed.every((race) => bundle.races[race.round]?.length);
+  if (!covered) return false;
+
+  const points = new Map<string, number>();
+  const wins = new Map<string, number>();
+  for (const driver of data.drivers) points.set(driver.code, 0);
+
+  const add = (rows: { code: string; points: number; pos: number }[]) => {
+    for (const row of rows) {
+      if (!row.code) continue;
+      points.set(row.code, (points.get(row.code) || 0) + (Number(row.points) || 0));
+      if (row.pos === 1) wins.set(row.code, (wins.get(row.code) || 0) + 1);
+    }
+  };
+  for (const [round, rows] of Object.entries(bundle.races)) {
+    if (Number(round) <= data.round) add(rows);
+  }
+  for (const [round, rows] of Object.entries(bundle.sprints)) {
+    if (Number(round) <= data.round) add(rows);
+  }
+
+  let changed = false;
+  const ordered = data.drivers
+    .map((driver) => ({
+      driver,
+      points: points.get(driver.code) ?? driver.points,
+      wins: wins.get(driver.code) ?? driver.wins,
+    }))
+    .sort((a, b) => b.points - a.points || b.wins - a.wins || a.driver.pos - b.driver.pos);
+
+  ordered.forEach((entry, index) => {
+    if (entry.driver.points !== entry.points || entry.driver.pos !== index + 1) changed = true;
+    entry.driver.points = entry.points;
+    entry.driver.pos = index + 1;
+    entry.driver.wins = entry.wins;
+  });
+  data.drivers.splice(0, data.drivers.length, ...ordered.map((entry) => entry.driver));
+
+  const teamPoints = new Map<string, number>();
+  const teamWins = new Map<string, number>();
+  // Constructor points are attributed per race row, not by the driver's
+  // current team: a mid-season switch would otherwise move a whole season's
+  // points to the wrong constructor.
+  const addTeams = (rows: { teamId: string; points: number; pos: number }[]) => {
+    for (const row of rows) {
+      if (!row.teamId) continue;
+      teamPoints.set(row.teamId, (teamPoints.get(row.teamId) || 0) + (Number(row.points) || 0));
+      if (row.pos === 1) teamWins.set(row.teamId, (teamWins.get(row.teamId) || 0) + 1);
+    }
+  };
+  for (const [round, rows] of Object.entries(bundle.races)) {
+    if (Number(round) <= data.round) addTeams(rows);
+  }
+  for (const [round, rows] of Object.entries(bundle.sprints)) {
+    if (Number(round) <= data.round) addTeams(rows);
+  }
+
+  const teams = data.teams
+    .map((team) => ({
+      team,
+      points: teamPoints.get(team.id) ?? team.points,
+      wins: teamWins.get(team.id) ?? team.wins,
+    }))
+    .sort((a, b) => b.points - a.points || b.wins - a.wins || a.team.pos - b.team.pos);
+
+  teams.forEach((entry, index) => {
+    if (entry.team.points !== entry.points || entry.team.pos !== index + 1) changed = true;
+    entry.team.points = entry.points;
+    entry.team.pos = index + 1;
+    entry.team.wins = entry.wins;
+  });
+  data.teams.splice(0, data.teams.length, ...teams.map((entry) => entry.team));
+
   if (changed) state.sig = signature(data);
   return changed;
 }
@@ -294,6 +391,9 @@ export async function ensureDetails(force = false): Promise<void> {
       // A cached bundle can still be behind the published file (a qualifying
       // sheet Jolpica lags on), so top it up here instead of waiting for the
       // next full download. OpenF1 supplies a sheet the API has not published.
+      const patchedWinner = patchWinners();
+      const patchedTable = patchStandings();
+      if (patchedWinner || patchedTable) renderAll();
       const cached = state.details;
       const controller = new AbortController();
       const timer = window.setTimeout(() => controller.abort(), 60_000);
@@ -309,7 +409,9 @@ export async function ensureDetails(force = false): Promise<void> {
           if (!merged && !filled) return;
           if (state.details !== cached) return;
           detailsCache.write(cached);
-          patchWinners();
+          const patchedWinner = patchWinners();
+          const patchedTable = patchStandings();
+          if (patchedWinner || patchedTable) renderAll();
           document.dispatchEvent(new Event(RESULTS_EVENT));
         } catch (error) {
           if (!controller.signal.aborted) {
@@ -354,7 +456,9 @@ export async function ensureDetails(force = false): Promise<void> {
     detailsIncomplete = !complete;
     // The schedule shows a winner as soon as a classification exists, even
     // while the summary endpoints still report the previous round.
-    if (patchWinners()) renderAll();
+    const patched = patchWinners();
+    const standing = patchStandings();
+    if (patched || standing) renderAll();
     if (complete) clearDetailsRetry();
     else scheduleDetailsRetry();
   } catch (error) {

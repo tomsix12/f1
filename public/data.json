@@ -1,7 +1,7 @@
 {
   "season": "2026",
   "round": 23,
-  "fetchedAt": "2026-12-06T16:33:23.078Z",
+  "fetchedAt": "2026-12-06T16:33:56.572Z",
   "races": [
     {
       "round": 1,
@@ -1168,13 +1168,7 @@
           "minutes": 120
         }
       ],
-      "winner": {
-        "driver": "Max Verstappen",
-        "code": "VER",
-        "teamId": "red_bull",
-        "team": "Red Bull",
-        "result": "1:27:36.635"
-      }
+      "winner": null
     }
   ],
   "drivers": [
@@ -1184,8 +1178,8 @@
       "code": "ANT",
       "teamId": "mercedes",
       "team": "Mercedes",
-      "points": 442,
-      "wins": 11,
+      "points": 427,
+      "wins": 10,
       "number": "12",
       "nationality": "Italian"
     },
@@ -1195,8 +1189,8 @@
       "code": "VER",
       "teamId": "red_bull",
       "team": "Red Bull",
-      "points": 341,
-      "wins": 6,
+      "points": 316,
+      "wins": 4,
       "number": "3",
       "nationality": "Dutch"
     },
@@ -1206,31 +1200,31 @@
       "code": "RUS",
       "teamId": "mercedes",
       "team": "Mercedes",
-      "points": 292,
-      "wins": 6,
+      "points": 282,
+      "wins": 3,
       "number": "63",
       "nationality": "British"
     },
     {
       "pos": 4,
-      "name": "Lando Norris",
-      "code": "NOR",
-      "teamId": "mclaren",
-      "team": "McLaren",
-      "points": 286,
-      "wins": 4,
-      "number": "1",
-      "nationality": "British"
-    },
-    {
-      "pos": 5,
       "name": "Lewis Hamilton",
       "code": "HAM",
       "teamId": "ferrari",
       "team": "Ferrari",
-      "points": 283,
+      "points": 275,
       "wins": 1,
       "number": "44",
+      "nationality": "British"
+    },
+    {
+      "pos": 5,
+      "name": "Lando Norris",
+      "code": "NOR",
+      "teamId": "mclaren",
+      "team": "McLaren",
+      "points": 274,
+      "wins": 3,
+      "number": "1",
       "nationality": "British"
     },
     {
@@ -1239,7 +1233,7 @@
       "code": "LEC",
       "teamId": "ferrari",
       "team": "Ferrari",
-      "points": 262,
+      "points": 256,
       "wins": 1,
       "number": "16",
       "nationality": "Monegasque"
@@ -1250,7 +1244,7 @@
       "code": "PIA",
       "teamId": "mclaren",
       "team": "McLaren",
-      "points": 200,
+      "points": 182,
       "wins": 0,
       "number": "81",
       "nationality": "Australian"
@@ -1261,7 +1255,7 @@
       "code": "HAD",
       "teamId": "red_bull",
       "team": "Red Bull",
-      "points": 130,
+      "points": 126,
       "wins": 0,
       "number": "6",
       "nationality": "French"
@@ -1283,7 +1277,7 @@
       "code": "GAS",
       "teamId": "alpine",
       "team": "Alpine F1 Team",
-      "points": 54,
+      "points": 52,
       "wins": 0,
       "number": "10",
       "nationality": "French"
@@ -1316,7 +1310,7 @@
       "code": "BEA",
       "teamId": "haas",
       "team": "Haas F1 Team",
-      "points": 24,
+      "points": 23,
       "wins": 0,
       "number": "87",
       "nationality": "British"
@@ -1459,29 +1453,29 @@
       "pos": 1,
       "id": "mercedes",
       "name": "Mercedes",
-      "points": 734,
-      "wins": 17
+      "points": 709,
+      "wins": 13
     },
     {
       "pos": 2,
       "id": "ferrari",
       "name": "Ferrari",
-      "points": 545,
+      "points": 531,
       "wins": 2
     },
     {
       "pos": 3,
-      "id": "mclaren",
-      "name": "McLaren",
-      "points": 486,
+      "id": "red_bull",
+      "name": "Red Bull",
+      "points": 456,
       "wins": 4
     },
     {
       "pos": 4,
-      "id": "red_bull",
-      "name": "Red Bull",
-      "points": 485,
-      "wins": 6
+      "id": "mclaren",
+      "name": "McLaren",
+      "points": 456,
+      "wins": 3
     },
     {
       "pos": 5,
@@ -1494,14 +1488,14 @@
       "pos": 6,
       "id": "alpine",
       "name": "Alpine F1 Team",
-      "points": 89,
+      "points": 87,
       "wins": 0
     },
     {
       "pos": 7,
       "id": "haas",
       "name": "Haas F1 Team",
-      "points": 32,
+      "points": 31,
       "wins": 0
     },
     {

@@ -173,7 +173,9 @@ function renderSub(data: SeasonData): string {
 /* ------------------------------------------------------------------ drivers */
 
 function renderDrivers(data: SeasonData): string {
-  const drivers = data.drivers || [];
+  // Sorted here as well as in the data layer, so a partially updated payload
+  // can never render a table out of order.
+  const drivers = (data.drivers || []).slice().sort((a, b) => a.pos - b.pos);
   const leader = Math.max(1, drivers.length ? drivers[0].points : 1);
   const favDriver = getFavDriver();
 
@@ -224,7 +226,7 @@ function renderDrivers(data: SeasonData): string {
 /* -------------------------------------------------------------------- teams */
 
 function renderTeams(data: SeasonData): string {
-  const teams = data.teams || [];
+  const teams = (data.teams || []).slice().sort((a, b) => a.pos - b.pos);
   const leader = Math.max(1, teams.length ? teams[0].points : 1);
   const favTeam = getFavTeam();
 
