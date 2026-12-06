@@ -105,6 +105,37 @@ export async function refresh(): Promise<void> {
   }
 }
 
+/**
+ * Copies winners from the loaded classification into the summary data. The
+ * calendar and the winner list come from different endpoints and the winner
+ * list lags behind, which would leave a finished Grand Prix looking unraced on
+ * the schedule. Returns true when something changed.
+ */
+function patchWinners(): boolean {
+  const data = state.data;
+  const bundle = state.details;
+  if (!data || !bundle || bundle.season !== data.season) return false;
+
+  let changed = false;
+  for (const race of data.races) {
+    if (race.winner) continue;
+    const rows = bundle.races[race.round];
+    if (!rows?.length) continue;
+    const win = rows.find((row) => row.pos === 1) || rows[0];
+    if (!win?.code) continue;
+    race.winner = {
+      driver: win.driver,
+      code: win.code,
+      teamId: win.teamId,
+      team: win.team,
+      result: win.time || win.status || "Finished",
+    };
+    changed = true;
+  }
+  if (changed) state.sig = signature(data);
+  return changed;
+}
+
 /** Last resort: the copy of the sheets published with the page. */
 async function loadDetailsFallback(season: string): Promise<ResultsBundle | null> {
   try {
@@ -278,6 +309,7 @@ export async function ensureDetails(force = false): Promise<void> {
           if (!merged && !filled) return;
           if (state.details !== cached) return;
           detailsCache.write(cached);
+          patchWinners();
           document.dispatchEvent(new Event(RESULTS_EVENT));
         } catch (error) {
           if (!controller.signal.aborted) {
@@ -320,6 +352,9 @@ export async function ensureDetails(force = false): Promise<void> {
     state.detailsError = "";
     detailsCache.write(bundle);
     detailsIncomplete = !complete;
+    // The schedule shows a winner as soon as a classification exists, even
+    // while the summary endpoints still report the previous round.
+    if (patchWinners()) renderAll();
     if (complete) clearDetailsRetry();
     else scheduleDetailsRetry();
   } catch (error) {

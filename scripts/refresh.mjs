@@ -60,11 +60,46 @@ function keepPublishedSheets(before) {
   }
 }
 
+/**
+ * Copies winners from the classification into data.json. Jolpica's winner list
+ * lags its calendar by a while, which would leave a finished Grand Prix looking
+ * like it has no result on the schedule.
+ */
+function fillWinners() {
+  const data = readJson(`${root}public/data.json`);
+  const details = readJson(detailsPath);
+  if (!data || !details) return;
+
+  let changed = false;
+  for (const race of data.races || []) {
+    if (race.winner) continue;
+    const rows = details.races?.[race.round];
+    if (!rows?.length) continue;
+    const win = rows.find((row) => row.pos === 1) || rows[0];
+    if (!win?.code) continue;
+    race.winner = {
+      driver: win.driver,
+      code: win.code,
+      teamId: win.teamId,
+      team: win.team,
+      result: win.time || win.status || "Finished",
+    };
+    changed = true;
+  }
+
+  if (changed) {
+    writeFileSync(`${root}public/data.json`, `${JSON.stringify(data, null, 2)}\n`, "utf8");
+    console.log("[refresh] filled the newest winners from the classification");
+  }
+}
+
 const previousDetails = readJson(detailsPath);
 
 const steps = [
   ["fetch-data.mjs", true],
   ["fetch-details.mjs", true],
+  // Official classification for a round Jolpica has not published yet.
+  ["fetch-f1com-results.mjs", false],
   // Optional: OpenF1 only fills a gap Jolpica has not published yet.
   ["fetch-openf1-quali.mjs", false],
 ];
@@ -86,6 +121,7 @@ if (failed) {
   process.exitCode = 1;
 } else {
   keepPublishedSheets(previousDetails);
+  fillWinners();
   copyFileSync(`${root}public/data.json`, `${root}data.json`);
   copyFileSync(`${root}public/details.json`, `${root}details.json`);
   console.log("[refresh] published public/*.json to the repository root");
