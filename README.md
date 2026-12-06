@@ -231,11 +231,16 @@ data.“.
 Data se obnovují na dvou místech, takže web nezůstane stát ani když ho nikdo
 nemá otevřený:
 
-1. **GitHub Actions** (`.github/workflows/refresh.yml`) spouští každých 10
-   minut `npm run refresh`. Ten stáhne kalendář, vítěze a bodování z Jolpicy,
-   výsledkové archy z Jolpicy a případně doplní nejnovější kvalifikaci
-   z OpenF1, když ji Jolpica ještě nezveřejnila. Změněné soubory
-   (`data.json`, `details.json`, `public/*.json`) zacommituje do `main`, což
+1. **GitHub Actions** (`.github/workflows/refresh.yml`) startuje každou hodinu
+   (`cron: "7 * * * *"`). Jeden běh ale nezůstane u jednoho stažení: volá
+   `scripts/github-refresh.sh`, který uvnitř běhu obnoví data **šestkrát po
+   deseti minutách**. Je to proto, že GitHubí plánovač je „best effort“ – na
+   tomto repozitáři se `*/10` cron reálně opožďoval o hodiny (naměřeno 00:31,
+   08:05, 17:00). Uvnitř běhu je rytmus přesný a běh se vejde do limitu jobu.
+   Každé kolo stáhne kalendář, vítěze a bodování z Jolpicy, výsledkové archy
+   z Jolpicy, chybějící klasifikaci z oficiálního webu F1 a případně doplní
+   kvalifikaci z OpenF1. Změněné soubory (`data.json`, `details.json`,
+   `public/*.json`) zacommituje `scripts/commit-data.mjs` do `main`, což
    spustí nové nasazení na Vercelu. Když se nezmění nic než čas stažení, job
    nic nepushne (`scripts/data-changed.mjs`).
 2. **Stránka** si při otevření a dál každých 10 minut stahuje živá data.
