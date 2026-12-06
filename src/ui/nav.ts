@@ -4,7 +4,7 @@ import { $, $$ } from "../lib/dom";
 import { prefersReducedMotion } from "../lib/motion";
 import type { ViewName } from "../types";
 
-export const VIEWS: ViewName[] = ["schedule", "results"];
+export const VIEWS: ViewName[] = ["schedule", "results", "live"];
 
 function asView(value: string | undefined): ViewName {
   return VIEWS.includes(value as ViewName) ? (value as ViewName) : "schedule";
@@ -15,7 +15,10 @@ function hashParts(): string[] {
 }
 
 export function viewFromHash(): ViewName {
-  return asView(hashParts()[0]);
+  const view = asView(hashParts()[0]);
+  // The Live map is a desktop view; phones keep the two-tab layout.
+  if (view === "live" && window.matchMedia("(max-width: 720px)").matches) return "schedule";
+  return view;
 }
 
 /** Second hash segment, e.g. "drivers" in #results/drivers. */

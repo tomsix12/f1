@@ -8,6 +8,7 @@ import "./styles/sections.css";
 import "./styles/calendar.css";
 import "./styles/standings.css";
 import "./styles/results.css";
+import "./styles/live.css";
 import "./styles/footer.css";
 import "./styles/motion.css";
 import "./styles/responsive.css";
@@ -29,6 +30,7 @@ import { initHero } from "./ui/hero";
 import { initMotionBlur } from "./ui/motion-blur";
 import { initNav, showView, viewFromHash } from "./ui/nav";
 import { initResults } from "./ui/results";
+import { initLive } from "./ui/live";
 
 function boot(): void {
   initTheme();
@@ -38,6 +40,7 @@ function boot(): void {
   initHero();
   initMotionBlur();
   initResults();
+  initLive();
 
   // The time zone changes every formatted date on the page, so rerender once
   // the stored preference has been updated.

@@ -4,6 +4,7 @@ import { renderSchedule } from "../ui/calendar";
 import { renderFooter } from "../ui/footer";
 import { renderHero } from "../ui/hero";
 import { renderResults } from "../ui/results";
+import { renderLive } from "../ui/live";
 import { state } from "./state";
 import { tick } from "./tick";
 
@@ -15,6 +16,7 @@ export function renderAll(): void {
   renderHero();
   renderSchedule();
   renderResults();
+  if (document.body.dataset.view === "live") renderLive();
   renderFooter();
   tick();
   document.dispatchEvent(new Event(DATA_EVENT));

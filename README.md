@@ -73,8 +73,15 @@ f1/
 a neupravují se ručně.
 
 ## Co stránka umí
-
-- **Živá data** – kalendář, vítězové, bodování jezdců i týmů z Jolpica F1.
+- **Live mapa** - záložka `Live` (jen na počítači) ukáže obrys okruhu
+  aktuálního závodu a na něm jezdce podle pořadí. Pořadí a rozestupy se berou
+  z kol, která Jolpica zveřejňuje; dokud kola nejsou, zobrazí se startovní
+  pořadí (grid nebo kvalifikace) s poznámkou. Pozice na trati jsou odhadnuté
+  z rozestupu na lídra - není to GPS, tak to stránka i píše. Obnovuje se každých
+  20 sekund během session, jinak každých 5 minut. Obrysy okruhů jsou
+  v `src/data/circuits.ts` (zdroj f1db, CC BY 4.0, generuje
+  `node scripts/build-circuits.mjs`).
+- **Živá data** - kalendář, vítězové, bodování jezdců i týmů z Jolpica F1.
   Načte se při otevření, obnovuje se každých 10 minut a znovu při návratu
   na kartu. Data se ukládají do `localStorage` i s časem poslední aktualizace.
   Požadavky se řadí pod limit API (4 za sekundu); krátký výpadek se zkouší

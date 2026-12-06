@@ -43,6 +43,8 @@
   }
   /* Taller pill on phones, matching the reference bottom bar. */
   .topbar__nav .tab { min-height: 50px; }
+  /* The Live map is desktop-only for now. */
+  .tab[data-view="live"] { display: none; }
   /* Keep the last rows and the footer clear of the floating bar. */
   body { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
   html { scroll-padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }

@@ -14,7 +14,7 @@ export type AccentKey =
   | "violet"
   | "graphite";
 
-export type ViewName = "schedule" | "results";
+export type ViewName = "schedule" | "results" | "live";
 
 /** One classified car from a race or sprint result sheet. */
 export interface RaceResult {
