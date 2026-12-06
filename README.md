@@ -269,7 +269,16 @@ Stáhne data, a když se obsah opravdu změnil, zacommituje a pushne do `main`.
 Když se změnil jen čas stažení, neudělá nic. V tomto projektu ji spouští
 naplánovaná úloha každých 10 minut, takže data nezůstanou stát ani když
 GitHubí plán mlčí. Obě cesty jsou bezpečné vedle sebe – `data-changed.mjs`
-brání prázdným commitům a push se dělá přes `pull --rebase`.
+brání prázdným commitům a push se dělá přes `rebase` s opakováním, takže
+souběh lokální úlohy a CI jen znamená, že jeden z pokusů projde.
+
+Ve Windows je úloha zaregistrovaná jako **F1 data refresh**
+(`schtasks /Query /TN "F1 data refresh"`), běží každých 10 minut a loguje do
+`.refresh.log`. Když počítač spí, úloha se dožene při probuzení.
+
+Kontrola dat: `npm run audit:data` ověří, že každý závod má arch, každá
+kvalifikace pole, každý okruh obrys a že body v tabulkách sedí na součet
+ze všech výsledků.
 
 ## Nasazení
 

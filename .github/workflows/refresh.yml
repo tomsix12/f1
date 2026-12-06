@@ -65,6 +65,23 @@ jobs:
             git add .github/keepalive
             git commit -m "Keep the refresh schedule active"
           fi
-          # Someone may have pushed a code change while this job ran.
-          git pull --rebase --no-edit origin main
-          git push
+
+          # A local machine runs the same refresh, so a push can race with it.
+          # Rebase onto whatever landed meanwhile and retry a few times; a lost
+          # race is not an error, the next tick picks the data up again.
+          for attempt in 1 2 3; do
+            git fetch --quiet origin main || true
+            if git rebase --autostash origin/main; then
+              if git push --quiet origin HEAD:main; then
+                echo "Pushed on attempt $attempt."
+                exit 0
+              fi
+            else
+              git rebase --abort || true
+            fi
+            echo "Attempt $attempt did not land; retrying."
+            sleep $((attempt * 5))
+          done
+
+          echo "Could not push this run; the next tick will try again."
+          exit 0

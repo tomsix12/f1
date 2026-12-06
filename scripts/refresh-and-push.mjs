@@ -47,12 +47,29 @@ const stamp = new Date().toISOString().replace(/\.\d+Z$/, "Z");
 git(["add", ...FILES]);
 git(["commit", "-q", "-m", `Refresh F1 data (${stamp})`]);
 
-// The push can race with a commit from CI or another machine.
-git(["pull", "--rebase", "--no-edit", "origin", "main"], true);
-try {
-  git(["push", "origin", "main"]);
-  console.log("[refresh-and-push] pushed fresh data");
-} catch (error) {
-  console.error("[refresh-and-push] push failed:", error.message);
-  process.exitCode = 1;
+// The push can race with a commit from CI or another machine. Retry a few
+// times and give up quietly: the next run picks the data up again.
+for (let attempt = 1; attempt <= 3; attempt += 1) {
+  git(["fetch", "--quiet", "origin", "main"], true);
+  const rebased = spawnSync("git", ["rebase", "--autostash", "origin/main"], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  if (rebased.status === 0) {
+    const pushed = spawnSync("git", ["push", "--quiet", "origin", "HEAD:main"], {
+      cwd: root,
+      encoding: "utf8",
+    });
+    if (pushed.status === 0) {
+      console.log("[refresh-and-push] pushed fresh data");
+      break;
+    }
+  } else {
+    spawnSync("git", ["rebase", "--abort"], { cwd: root });
+  }
+  if (attempt === 3) {
+    console.warn("[refresh-and-push] could not push; the next run will retry");
+  } else {
+    await new Promise((resolve) => setTimeout(resolve, attempt * 3000));
+  }
 }
