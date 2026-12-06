@@ -1182,13 +1182,22 @@ html[data-theme="light"] .profile__hero {
   .avatar--sm { width: 38px; height: 38px; }
   .fastlap { display: none; }
 
+  /* Phones keep all three segments: Q1 is exactly where a driver's weekend
+     ends, so dropping it hides the story. The times get a fixed, tight width
+     so the driver name keeps the rest of the row. */
   .result-list--quali .result-row,
   .result-list--quali .result-row--head {
-    grid-template-columns: 32px minmax(0, 1fr) repeat(2, minmax(52px, auto));
+    grid-template-columns: 30px minmax(0, 1fr) repeat(3, 54px);
+    gap: 6px;
   }
-  /* Q1 is the least useful segment on a phone; keep Q2 and Q3. */
-  .result-list--quali .result-row--5 > .result-row__time--q1,
-  .result-list--quali .result-row--head > .result-row__cell--2 { display: none; }
+  .result-list--quali .result-row__time {
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  .result-list--quali .result-row--head > .result-row__cell {
+    font-size: 9.5px;
+    letter-spacing: 0.01em;
+  }
 
   .driver-list { gap: 7px; }
   .driver-row__btn {
@@ -1239,6 +1248,14 @@ html[data-theme="light"] .profile__hero {
 }
 
 @media (max-width: 420px) {
+  /* Narrow phones: tighter times so the driver name still fits. */
+  .result-list--quali .result-row,
+  .result-list--quali .result-row--head {
+    grid-template-columns: 24px minmax(0, 1fr) repeat(3, 47px);
+    gap: 4px;
+  }
+  .result-list--quali .result-row__time { font-size: 9px; }
+  .result-list--quali .result-row__name { font-size: 12.5px; }
   .driver-row__btn {
     grid-template-columns: 28px 3px 34px minmax(0, 1fr) auto;
     gap: 7px;
@@ -1257,6 +1274,19 @@ html[data-theme="light"] .profile__hero {
   .seasonRow__date { display: none; }
   .seasonRow--head,
   .seasonRow__btn { grid-template-columns: 38px minmax(0, 1fr) 30px; }
+}
+
+@media (max-width: 340px) {
+  /* Very narrow phones (320 px): the segments still win, so the driver
+     column gets the rest and the name is allowed to ellipsis cleanly. */
+  .result-list--quali .result-row,
+  .result-list--quali .result-row--head {
+    grid-template-columns: 22px minmax(0, 1fr) repeat(3, 43px);
+    gap: 3px;
+  }
+  .result-list--quali .result-row__time { font-size: 8.5px; }
+  .result-list--quali .result-row__driver { gap: 6px; }
+  .result-list--quali .avatar--sm { width: 28px; height: 28px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
