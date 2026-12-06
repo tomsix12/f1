@@ -127,13 +127,23 @@ function fillStandings() {
   const details = readJson(detailsPath);
   if (!data || !details) return;
 
-  const completed = (data.races || []).filter((race) => race.round <= data.round);
-  if (!completed.length) return;
-  if (!completed.every((race) => details.races?.[race.round]?.length)) return;
+  // The horizon comes from the sheets: a sheet only exists once its session
+  // has finished, and it is fresher than a standings endpoint that can lag a
+  // whole round. Every round up to it needs a race sheet, or the totals would
+  // silently lose points.
+  const sheetRounds = Object.keys(details.races || {})
+    .map(Number)
+    .filter((round) => Number.isFinite(round) && details.races[round]?.length);
+  if (!sheetRounds.length) return;
+  const horizon = Math.max(...sheetRounds);
+  const missing = (data.races || []).filter(
+    (race) => race.round <= horizon && !details.races?.[race.round]?.length,
+  );
+  if (missing.length) return;
 
   const rowsIn = (sheet) =>
     Object.entries(sheet || {})
-      .filter(([round]) => Number(round) <= data.round)
+      .filter(([round]) => Number(round) <= horizon)
       .flatMap(([, rows]) => rows || []);
 
   const races = rowsIn(details.races);

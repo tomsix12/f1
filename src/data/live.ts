@@ -60,6 +60,8 @@ export interface LiveOrder {
   fetchedAt: number;
   /** True when the order comes from the grid, not from lap timing. */
   provisional?: boolean;
+  /** True when the order is the official final classification. */
+  final?: boolean;
 }
 
 /** "1:28.430" → 88.43 */

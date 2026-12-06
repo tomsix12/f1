@@ -1,12 +1,12 @@
 import { DATA_EVENT } from "../app/events";
 import { state } from "../app/state";
+import { ensureDetails } from "../app/data";
 import { CIRCUIT_SHAPES } from "../data/circuits";
 import { fetchLiveOrder, type LiveOrder } from "../data/live";
 import { flagFor } from "../data/flags";
 import { teamColors } from "../data/teams";
 import { $, esc } from "../lib/dom";
 import { sessionsOf, fmtSessionTime, zoneShort } from "../lib/format";
-import { prefersReducedMotion } from "../lib/motion";
 import type { Race, SeasonData } from "../types";
 
 /**
@@ -206,10 +206,12 @@ function body(data: SeasonData): string {
   const current = orderKey === key ? order : null;
   const lapLine = current
     ? '<p class="live-head__lap">' +
-      (current.provisional
-        ? "Starting order · waiting for lap timing"
-        : (session.phase === "live" ? "Lap " + current.lap : "Final classification") +
-          " · " + current.drivers.length + " cars") +
+      (current.final
+        ? "Final classification · " + current.drivers.length + " cars"
+        : current.provisional
+          ? "Starting order · waiting for lap timing"
+          : (session.phase === "live" ? "Lap " + current.lap : "Final classification") +
+            " · " + current.drivers.length + " cars") +
       "</p>"
     : '<p class="live-head__lap">' + (loading ? "Loading the running order…" : "") + "</p>";
 
@@ -223,6 +225,35 @@ function body(data: SeasonData): string {
       "</div>" +
     "</div>"
   );
+}
+
+/**
+ * The final classification from the race sheet. Used once a Grand Prix has run
+ * but the lap feed is not published: it is the official order, so the map shows
+ * where everyone finished instead of the grid.
+ */
+function finalOrder(race: Race): LiveOrder | null {
+  const rows = state.details?.races[race.round];
+  if (!rows?.length) return null;
+  const order_ = rows.slice().sort((a, b) => a.pos - b.pos);
+  return {
+    round: race.round,
+    lap: 0,
+    totalLaps: 0,
+    final: true,
+    drivers: order_.map((row, index) => ({
+      code: row.code,
+      name: row.driver,
+      teamId: row.teamId,
+      team: row.team,
+      pos: row.pos || index + 1,
+      laps: row.laps,
+      gap: index === 0 ? 0 : Math.min(index * 2, 80),
+      lapped: /lapped|\+\d+\s*laps?/i.test(row.status),
+      lastLap: 0,
+    })),
+    fetchedAt: Date.now(),
+  };
 }
 
 /**
@@ -293,7 +324,11 @@ async function loadOrder(data: SeasonData, session: SessionState): Promise<void>
     if (result) {
       order = result;
     } else {
-      order = provisionalOrder(session.race) || order;
+      // A finished Grand Prix with no lap feed still has an official order.
+      order =
+        session.phase === "recent" || session.phase === "done"
+          ? finalOrder(session.race) || provisionalOrder(session.race) || order
+          : provisionalOrder(session.race) || order;
     }
     if (order) {
       orderKey = data.season + ":" + session.race.round;
@@ -302,7 +337,10 @@ async function loadOrder(data: SeasonData, session: SessionState): Promise<void>
   } catch (error) {
     if (!controller.signal.aborted) {
       console.warn("[F1] Live timing unavailable:", error);
-      const fallback = provisionalOrder(session.race);
+      const fallback =
+        session.phase === "recent" || session.phase === "done"
+          ? finalOrder(session.race) || provisionalOrder(session.race)
+          : provisionalOrder(session.race);
       if (fallback) {
         order = fallback;
         orderKey = data.season + ":" + session.race.round;
@@ -317,15 +355,26 @@ async function loadOrder(data: SeasonData, session: SessionState): Promise<void>
 }
 
 function schedule(data: SeasonData): void {
-  if (timer !== null) window.clearTimeout(timer);
+  stopSchedule();
+  // Only the visible view keeps polling; switching away must not leave a
+  // background timer fetching lap pages every twenty seconds.
+  if (document.body.dataset.view !== "live") return;
   const session = sessionNow(data);
   const delay = session?.phase === "live" ? REFRESH_LIVE_MS : REFRESH_IDLE_MS;
   timer = window.setTimeout(() => {
     timer = null;
+    if (document.body.dataset.view !== "live") return;
     const next = sessionNow(data);
     if (next) void loadOrder(data, next);
     else schedule(data);
   }, delay);
+}
+
+function stopSchedule(): void {
+  if (timer !== null) {
+    window.clearTimeout(timer);
+    timer = null;
+  }
 }
 
 export function renderLive(): void {
@@ -353,12 +402,16 @@ export function initLive(): void {
     if (document.body.dataset.view === "live") renderLive();
   });
   document.addEventListener("f1:view", (event) => {
-    if ((event as CustomEvent<string>).detail !== "live") return;
+    const view = (event as CustomEvent<string>).detail;
+    if (view !== "live") {
+      stopSchedule();
+      return;
+    }
+    // The provisional order comes from the result sheets, so make sure they
+    // are on their way even when the visitor lands on Live first.
+    void ensureDetails();
     renderLive();
     if (state.data) schedule(state.data);
   });
-  if (prefersReducedMotion.matches) {
-    // Still update, just without the moving leader marker.
-  }
 }
 

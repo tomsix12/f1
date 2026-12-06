@@ -6,7 +6,7 @@
   "description": "Static Formula 1 schedule, results and standings dashboard built with Vite and TypeScript.",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/publish-root.mjs",
+    "build": "node scripts/sync-snapshot.mjs && tsc --noEmit && vite build && node scripts/publish-root.mjs",
     "build:dist": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
@@ -14,6 +14,7 @@
     "sync:details": "node scripts/fetch-details.mjs",
     "sync:snapshot": "node scripts/sync-snapshot.mjs",
     "refresh": "node scripts/refresh.mjs",
+    "audit:data": "node scripts/audit-data.mjs",
     "photos:f1": "node scripts/fetch-f1-photos.mjs",
     "publish:root": "node scripts/publish-root.mjs",
     "check:refresh": "vite build --config vite.refresh.config.ts && node --no-warnings .refresh-test/refresh-check.js"

@@ -152,12 +152,24 @@ function patchStandings(): boolean {
   const bundle = state.details;
   if (!data || !bundle || bundle.season !== data.season) return false;
 
-  // Only recompute when every completed round has a race sheet: a missing
-  // sheet would otherwise make the totals smaller than the official ones.
-  const completed = data.races.filter((race) => race.round <= data.round);
-  if (!completed.length) return false;
-  const covered = completed.every((race) => bundle.races[race.round]?.length);
-  if (!covered) return false;
+  // The horizon comes from the sheets, not from `data.round`: Jolpica's
+  // standings can lag the calendar by a round, and the classification is the
+  // more recent source. A sheet only exists once its session has finished.
+  const sheetRounds = [
+    ...Object.keys(bundle.races),
+    ...Object.keys(bundle.sprints),
+  ]
+    .map(Number)
+    .filter((round) => Number.isFinite(round) && bundle.races[round]?.length);
+  if (!sheetRounds.length) return false;
+  const horizon = Math.max(...sheetRounds);
+
+  // Every round up to the horizon needs a race sheet, otherwise a gap would
+  // make the totals smaller than the official ones.
+  const missing = data.races.filter(
+    (race) => race.round <= horizon && !bundle.races[race.round]?.length,
+  );
+  if (missing.length) return false;
 
   const points = new Map<string, number>();
   const wins = new Map<string, number>();
@@ -171,10 +183,10 @@ function patchStandings(): boolean {
     }
   };
   for (const [round, rows] of Object.entries(bundle.races)) {
-    if (Number(round) <= data.round) add(rows);
+    if (Number(round) <= horizon) add(rows);
   }
   for (const [round, rows] of Object.entries(bundle.sprints)) {
-    if (Number(round) <= data.round) add(rows);
+    if (Number(round) <= horizon) add(rows);
   }
 
   let changed = false;
