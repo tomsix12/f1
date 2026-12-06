@@ -1,15 +1,17 @@
 name: Refresh F1 data
 
 # Keeps the data the static site serves current even when nobody has the page
-# open: the calendar, winners, standings and every result sheet are rebuilt
-# from Jolpica (plus OpenF1 for a qualifying sheet Jolpica has not published
-# yet) and committed to main, which redeploys the site.
+# open: the calendar, winners, standings and every result sheet are rebuilt and
+# committed to main, which redeploys the site.
+#
+# GitHub's own scheduler is best effort — on this repository a `*/10` cron has
+# been delayed by hours — so the job does not rely on it for the cadence. Each
+# run refreshes six times, ten minutes apart (see scripts/github-refresh.sh),
+# and a new run starts every hour.
 on:
   schedule:
-    # GitHub runs scheduled jobs on the default branch. Every ten minutes is
-    # frequent enough to catch a classification right after a session ends and
-    # still well inside the host's deployment limits.
-    - cron: "*/10 * * * *"
+    # Hourly start; the job itself keeps the ten-minute rhythm inside the run.
+    - cron: "7 * * * *"
   # A change to the refresh tooling runs it once straight away. Data commits
   # are not matched, so the job cannot trigger itself.
   push:
@@ -23,6 +25,7 @@ on:
 permissions:
   contents: write
 
+# One refresher at a time: two loops writing the same files would fight.
 concurrency:
   group: refresh-f1-data
   cancel-in-progress: false
@@ -30,7 +33,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 75
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
@@ -40,49 +43,5 @@ jobs:
         with:
           node-version: 22
 
-      - name: Rebuild the data files
-        run: node scripts/refresh.mjs
-
-      - name: Commit the new data, or keep the schedule alive
-        run: |
-          set -euo pipefail
-          FILES="data.json details.json public/data.json public/details.json"
-          git config user.name "F1 data refresh"
-          git config user.email "actions@users.noreply.github.com"
-          if node scripts/data-changed.mjs; then
-            git add $FILES
-            git commit -m "Refresh F1 data ($(date -u +%Y-%m-%dT%H:%MZ))"
-          else
-            # Only the download time moved: keep the working tree clean.
-            git checkout -- $FILES
-            # GitHub pauses a schedule after 60 quiet days, and the winter
-            # break is longer than that. One tiny commit every 45 days is
-            # enough to keep it running.
-            if ! node scripts/keepalive.mjs; then
-              echo "Nothing to commit."
-              exit 0
-            fi
-            git add .github/keepalive
-            git commit -m "Keep the refresh schedule active"
-          fi
-
-          # A local machine or a server can run the same refresh, so a push can
-          # race with another run. Rebase onto whatever landed meanwhile and
-          # retry a few times. `-X theirs` keeps this run's freshly downloaded
-          # data when both sides touched the same generated file.
-          for attempt in 1 2 3; do
-            git fetch --quiet origin main || true
-            if git rebase --autostash -X theirs origin/main; then
-              if git push --quiet origin HEAD:main; then
-                echo "Pushed on attempt $attempt."
-                exit 0
-              fi
-            else
-              git rebase --abort || true
-            fi
-            echo "Attempt $attempt did not land; retrying."
-            sleep $((attempt * 5))
-          done
-
-          echo "Could not push this run; the next tick will try again."
-          exit 0
+      - name: Refresh every ten minutes, committing what changed
+        run: bash scripts/github-refresh.sh 6
