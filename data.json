@@ -1,7 +1,7 @@
 {
   "season": "2026",
   "round": 23,
-  "fetchedAt": "2026-12-07T00:04:49.077Z",
+  "fetchedAt": "2026-12-07T00:45:55.438Z",
   "races": [
     {
       "round": 1,
@@ -1206,7 +1206,7 @@
       "code": "RUS",
       "teamId": "mercedes",
       "team": "Mercedes",
-      "points": 292,
+      "points": 294,
       "wins": 3,
       "number": "63",
       "nationality": "British"
@@ -1217,7 +1217,7 @@
       "code": "NOR",
       "teamId": "mclaren",
       "team": "McLaren",
-      "points": 286,
+      "points": 284,
       "wins": 3,
       "number": "1",
       "nationality": "British"
@@ -1459,7 +1459,7 @@
       "pos": 1,
       "id": "mercedes",
       "name": "Mercedes",
-      "points": 734,
+      "points": 736,
       "wins": 13
     },
     {
@@ -1471,17 +1471,17 @@
     },
     {
       "pos": 3,
-      "id": "mclaren",
-      "name": "McLaren",
-      "points": 486,
-      "wins": 3
-    },
-    {
-      "pos": 4,
       "id": "red_bull",
       "name": "Red Bull",
       "points": 485,
       "wins": 5
+    },
+    {
+      "pos": 4,
+      "id": "mclaren",
+      "name": "McLaren",
+      "points": 484,
+      "wins": 3
     },
     {
       "pos": 5,
